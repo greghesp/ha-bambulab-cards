@@ -134,8 +134,11 @@ custom_remaining_1: sensor.tray_1_remaining   # one per tray: _1 to _4, _1 to _9
 
 ### AMS Graphic card
 
-Draws the unit itself (AMS, AMS 2 Pro, AMS HT, AMS 3H) with spool fill levels and
-optional labels.
+Draws the AMS, AMS 2 Pro and AMS HT with spool fill levels and optional
+labels. On the AMS 3H and AMS 3P it draws the staggered spool rows and
+their corresponding PrintTools. The AMS 3P has trays 2, 4 and 6 in the
+back row and 1, 3, 5 and 7 in front. To use this layout, select an AMS
+that the integration identifies as an AMS 3P.
 
 The AMS 3H is shown as a photo of the unit by default, with the chamber and dry box
 readings and the H3C's nine print tools (nozzle size, and the filament each one holds)
