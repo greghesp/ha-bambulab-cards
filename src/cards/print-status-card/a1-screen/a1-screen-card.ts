@@ -1038,11 +1038,9 @@ export class A1ScreenCard extends LitElement {
   }
 
   #renderMainSensorColumn() {
-    var count = 0;
-    if (!this._deviceEntities["aux_fan_speed"]) {
-      count = 1;
-    }
-    const placeholders = Array.from({ length: count });
+    // A1/A2 printers have no aux fan, so that slot shows the part cooling fan instead.
+    const hasAuxFan = this._deviceEntities["aux_fan_speed"]
+      && !helpers.isEntityUnavailable(this._hass, this._deviceEntities["aux_fan_speed"]);
     return html`
       <div class="ha-bambulab-ssc-sensors">
         <div class="sensor" @click="${() => this.#clickEntity("target_nozzle_temperature", false, "nozzle_temp")}">
@@ -1065,7 +1063,7 @@ export class A1ScreenCard extends LitElement {
           <ha-icon icon="mdi:speedometer"></ha-icon>
           <span class="sensor-value">${this.#attribute("speed_profile", "modifier")}%</span>
         </div>
-        ${(this._deviceEntities["aux_fan_speed"] && !helpers.isEntityUnavailable(this._hass, this._deviceEntities["aux_fan_speed"])) ? html`
+        ${hasAuxFan ? html`
           <div class="sensor" @click="${() => this.#clickEntity("aux_fan", false, "aux_fan_speed")}">
             <div class="twoicons">
               <ha-icon icon="mdi:fan"></ha-icon>
@@ -1073,20 +1071,23 @@ export class A1ScreenCard extends LitElement {
             </div>
             <span class="sensor-value">${this.#state("aux_fan_speed")}%</span>
           </div>
-        ` : nothing}
-        ${placeholders.map(() => html`
-          <div class="sensor invisible-placeholder" aria-hidden="true">
-            <div class="twoicons">
-              <ha-icon icon="mdi:printer-3d"></ha-icon>
-              <ha-icon icon="mdi:fan"></ha-icon>
-            </div>
-            <span class="sensor-value">&nbsp</span>
-          </div>
-        `)}
+        ` : this.#renderCoolingFanSensor()}
         <div class="ams-divider"></div>
         <div class="ams" @click="${this.#showAmsPage}">
           ${this.#renderAMSSvg(this._selectedAmsIndex, false)}
         </div>
+      </div>
+    `;
+  }
+
+  #renderCoolingFanSensor() {
+    return html`
+      <div class="sensor" @click="${() => this.#clickEntity("cooling_fan", false, "cooling_fan_speed")}">
+        <div class="twoicons">
+          <ha-icon icon="mdi:printer-3d"></ha-icon>
+          <ha-icon icon="mdi:fan"></ha-icon>
+        </div>
+        <span class="sensor-value">${this.#state("cooling_fan_speed") ?? '--'}%</span>
       </div>
     `;
   }
@@ -1146,13 +1147,7 @@ export class A1ScreenCard extends LitElement {
             <span class="sensor-value">${this.#state("chamber_fan_speed") ?? '--'}%</span>
           </div>
         ` : nothing}
-        <div class="sensor" @click="${() => this.#clickEntity("cooling_fan", false, "cooling_fan_speed")}">
-          <div class="twoicons">
-            <ha-icon icon="mdi:printer-3d"></ha-icon>
-            <ha-icon icon="mdi:fan"></ha-icon>
-          </div>
-          <span class="sensor-value">${this.#state("cooling_fan_speed") ?? '--'}%</span>
-        </div>
+        ${this.#renderCoolingFanSensor()}
         ${this._deviceEntities["power_usage"] ? html`
           <div class="sensor power-usage" @click="${() => this.#clickEntity("power_usage", true)}">
             <ha-icon icon="mdi:flash"></ha-icon>
