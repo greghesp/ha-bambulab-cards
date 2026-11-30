@@ -84,8 +84,17 @@ custom_humidity: sensor.my_chamber_humidity
 custom_light: light.my_printer_light
 custom_power: switch.my_printer_plug
 custom_camera: camera.my_printer_camera
+# Graphic and simple styles: a second light or switch, and your own power sensor (such as a smart plug's)
+custom_light_2: light.my_room_light
+custom_power_usage: sensor.my_printer_plug_power
+# All styles: show when the print will end
+show_end_time: false
+# Simple and minimal styles: show the progress percentage
+show_percentage: false
 # Simple and minimal styles: fill the cover image from the bottom up as layers print
 cover_progress: false
+# Simple style only: hide the buttons and make the card read-only
+hide_controls: false
 # Minimal style only
 show_printer_name: true
 show_cover: true
@@ -119,6 +128,7 @@ type: custom:ha-bambulab-ams-card
 ams: <AMS device id>
 style: vector             # vector or graphic
 show_info_bar: true       # humidity and temperature bar
+show_humidity_percentage: true   # false shows the 1 to 5 index instead
 subtitle: AMS 1
 show_type: true           # filament type on each spool
 spool_anim_reflection: true
@@ -189,21 +199,28 @@ printer: <printer device id>
 
 ### Error card
 
-The printer's current errors: the print error, if there is one, then each HMS
+The selected printers' current errors: the print error, if there is one, then each HMS
 error, most severe first. Fatal errors show red, serious ones amber and the
-rest blue. Each HMS error links to its page on the Bambu Lab wiki.
+rest blue. Each HMS error links to its page on the Bambu Lab wiki. When multiple
+printers are selected, errors are grouped under the names from their printer
+name sensors, falling back to their device names when a sensor is unavailable.
 
 Turn off **Show the card when there are no errors** to have the card appear
-only while the printer has an error. It stays visible while you edit the
+only while at least one selected printer has an error. It stays visible while you edit the
 dashboard so you can still find it.
 
 ```yaml
 type: custom:ha-bambulab-error-card
-printer: <printer device id>
+printers:
+  - <printer device id>
+  - <another printer device id>
 title: Printer errors     # optional
 show_when_clear: true     # false hides the card while there are no errors
 show_codes: true          # show the HMS or print error code under each message
 ```
+
+Existing single-printer configurations using `printer: <printer device id>`
+continue to work. Use `printers` to select more than one device.
 
 ### Skip Objects card
 

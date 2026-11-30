@@ -6,6 +6,7 @@ import { unsafeSVG } from "lit/directives/unsafe-svg.js";
 
 import { AMS_MODELS, MANUFACTURER } from "../../const";
 import { registerCustomCard } from "../../utils/custom-cards";
+import { getEmptyTrayLabel } from "../../utils/helpers";
 import styles from "./card.styles";
 import { AMS_GRAPHIC_CARD_NAME } from "./const";
 import {
@@ -18,6 +19,10 @@ import {
 } from "./geo";
 import { renderSvg } from "./render";
 import { findTrayEntities } from "./trays";
+import {
+  connectedNozzleLabel,
+  findConnectedNozzleEntity,
+} from "../shared-components/nozzle-badge/nozzle-badge";
 
 registerCustomCard({
   type: AMS_GRAPHIC_CARD_NAME,
@@ -155,12 +160,14 @@ export class AmsGraphicCard extends LitElement {
       tempEntity: cfg.custom_temperature || "",
       humEntity: cfg.custom_humidity || "",
       deviceName: "",
+      nozzleEntity: undefined,
     };
     const dev = cfg.ams && hass && hass.devices ? hass.devices[cfg.ams] : null;
     if (dev) {
       r.variantKey = variantFromModel(amsDeviceModel(dev, hass));
       r.deviceName = dev.name_by_user || dev.name || "";
       r.geo = VARIANTS[r.variantKey] || VARIANTS.ams2pro;
+      r.nozzleEntity = findConnectedNozzleEntity(hass, cfg.ams);
       const ents = this._deviceEntities(cfg.ams);
       const trayEnts = findTrayEntities(hass, ents);
       if (trayEnts.length) r.trays = trayEnts;
@@ -261,10 +268,20 @@ export class AmsGraphicCard extends LitElement {
     };
     const t = cfg.show_info_bar === false ? nothing : chip(r.tempEntity, ICON_TEMP, "°C");
     const h = cfg.show_info_bar === false ? nothing : chip(r.humEntity, ICON_HUM, "%");
-    if (!showTitle && t === nothing && h === nothing) return nothing;
+    // Which nozzle this AMS feeds, on printers with two. Shown even without the info bar, as
+    // it says where the filament goes rather than how the AMS is doing.
+    const n = connectedNozzleLabel(this._hass, r.nozzleEntity)
+      ? html`<bambu-lab-nozzle-badge
+          .hass=${this._hass}
+          .entityId=${r.nozzleEntity}
+        ></bambu-lab-nozzle-badge>`
+      : nothing;
+    if (!showTitle && t === nothing && h === nothing && n === nothing) return nothing;
     return html`<div class="head ${r.variantKey === "ht" ? "center" : ""}">
       ${showTitle ? html`<div class="title">${cfg.subtitle}</div>` : nothing}
-      ${t === nothing && h === nothing ? nothing : html`<div class="info">${t}${h}</div>`}
+      ${t === nothing && h === nothing && n === nothing
+        ? nothing
+        : html`<div class="info">${n}${t}${h}</div>`}
     </div>`;
   }
 
@@ -303,6 +320,7 @@ export class AmsGraphicCard extends LitElement {
       showLabels: cfg.show_labels !== false,
       labelMode: cfg.label_mode || "type",
       showEmptyLabel: cfg.show_empty_label === true,
+      emptyLabels: r.trays.map((id: string) => getEmptyTrayLabel(this._hass, id)),
       hum: hum === "" ? "--" : `${hum}${this._unit(r.humEntity) === "%" ? "%" : ""}`,
       temp: temp === "" ? "--" : `${temp}°`,
     });
@@ -338,9 +356,6 @@ export class AmsGraphicCard extends LitElement {
       }
       (p as any).hass = this._hass;
       (p as any).entity_id = entityId;
-      // The popup only shows the filament editor and the Load / Unload buttons when this is
-      // true; the AMS card's spools default it to true, so match them.
-      (p as any).controlBlocked = true;
       if ((p as any).is_bambu_lab === undefined) (p as any).is_bambu_lab = true;
       // A popup created just now has not rendered its click target yet
       await (p as any).updateComplete;

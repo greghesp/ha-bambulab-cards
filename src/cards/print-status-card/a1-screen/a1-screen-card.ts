@@ -11,10 +11,11 @@ import "~/cards/shared-components/skip-objects";
 import "~/cards/ams-card/vector-ams-card/vector-ams-card";
 import "~/cards/shared-components/print-history-popup";
 import "~/cards/shared-components/panda-accessories/panda-accessories";
+import { isMoveAxisWarningConfirmed, setMoveAxisWarningConfirmed } from "./move-axis-warning";
 
 type ConfirmationState = {
   show: boolean;
-  action: "stop" | "pause" | "resume" | "home" | null;
+  action: "stop" | "pause" | "resume" | "home" | "move" | null;
   title: string;
   body: string;
 };
@@ -54,6 +55,9 @@ export class A1ScreenCard extends LitElement {
   @property({ type: Boolean }) public showCover = false;
   @property({ type: Boolean }) public showCameraFeed = false;
   @property({ type: Boolean }) public coverProgress = false;
+  @property({ type: Boolean }) public hideControls = false;
+  @property({ type: Boolean }) public showEndTime = false;
+  @property({ type: Boolean }) public showPercentage = false;
   @property() public showCoverPosition: "left" | "right" = "left";
   @property() public showCameraPosition: "left" | "right" = "right";
   @state() private processedImage: string | null = null;
@@ -89,6 +93,9 @@ export class A1ScreenCard extends LitElement {
     title: "",
     body: "",
   };
+
+  // The move waiting for the move axis warning to be confirmed.
+  #pendingMove: { axis: MoveAxis; distance: number } | null = null;
 
   @state() private showSkipObjects = false;
 
@@ -390,9 +397,10 @@ export class A1ScreenCard extends LitElement {
   }
 
   #clickEntity(key: string, force: boolean = false, fallbackKey?: string) {
-    if (!force && this.#isMqttEncryptionEnabled()) {
-      if (fallbackKey) {
-        this.#clickEntity(fallbackKey, force);
+    if (!force && (this.hideControls || this.#isMqttEncryptionEnabled())) {
+      if (fallbackKey && this._deviceEntities[fallbackKey]) {
+        // The fallback is a read-only sensor, so always allow it.
+        this.#clickEntity(fallbackKey, true);
       }
       return;
     }
@@ -408,7 +416,8 @@ export class A1ScreenCard extends LitElement {
   }
 
   #formattedState(key: string) {
-    return helpers.getFormattedEntityState(this._hass, this._deviceEntities[key].entity_id);
+    const entityId = this._deviceEntities[key]?.entity_id;
+    return this._hass.states[entityId] ? helpers.getFormattedEntityState(this._hass, entityId) : '--';
   }
 
   #formattedTemperatureState(key: string) {
@@ -455,6 +464,24 @@ export class A1ScreenCard extends LitElement {
     return "var(--accent-color)";
   }
 
+  // Print progress for the status text, or "" when the option is off or nothing is printing.
+  #getPercentageText(): string {
+    const stateOf = (key: string) => this._hass.states[this._deviceEntities?.[key]?.entity_id]?.state;
+    const progress = parseFloat(stateOf("print_progress"));
+    if (
+      !this.showPercentage ||
+      isNaN(progress) ||
+      !["running", "pause", "paused", "pausing"].includes(stateOf("print_status"))
+    ) {
+      return "";
+    }
+    return `${progress}%`;
+  }
+
+  #getStatusText(): string {
+    return [this.#getPercentageText(), this.#getPrintStatusText()].filter(Boolean).join(" · ");
+  }
+
   #getPrintStatusText() {
     const printStatusRef = this._deviceEntities?.["print_status"];
     const stageRef = this._deviceEntities?.["stage"];
@@ -492,7 +519,9 @@ export class A1ScreenCard extends LitElement {
     } else if (!this._hass.states[this._deviceEntities['remaining_time']?.entity_id]) {
       return nothing;
     } else {
-      return `-${helpers.getFormattedTime(this._hass, this._deviceEntities['remaining_time'].entity_id)}`;
+      const remaining = `-${helpers.getFormattedTime(this._hass, this._deviceEntities['remaining_time'].entity_id)}`;
+      const endTime = this.showEndTime ? helpers.getFormattedEndTime(this._hass, this._deviceEntities) : "";
+      return endTime ? `${remaining} (${endTime})` : remaining;
     }
   }
 
@@ -552,7 +581,11 @@ export class A1ScreenCard extends LitElement {
       home: {
         title: "Home Printer",
         body: "This will bring the heat bed to the nozzle. If there is a model on the heat bed it will collide possibly resulting in damage to the model or the printer.",
-      }
+      },
+      move: {
+        title: "Move Printer Axes",
+        body: "Moving an axis does not home the printer first. If it has not been homed since it was turned on, it doesn't know where its axes are and the heat bed or toolhead can collide with something, possibly resulting in damage. Move the axes at your own risk. Once confirmed, this warning will not be shown again in this browser.",
+      },
     };
 
     this.confirmation = {
@@ -576,11 +609,18 @@ export class A1ScreenCard extends LitElement {
       case "home":
         this.#moveAxis(MoveAxis.HOME, 0);
         break;
+      case "move":
+        setMoveAxisWarningConfirmed();
+        if (this.#pendingMove) {
+          this.#moveAxis(this.#pendingMove.axis, this.#pendingMove.distance);
+        }
+        break;
     }
     this.#handleDismiss();
   }
 
   #handleDismiss() {
+    this.#pendingMove = null;
     this.confirmation = { ...this.confirmation, show: false, action: null, title: "", body: "" };
   }
 
@@ -680,9 +720,8 @@ export class A1ScreenCard extends LitElement {
         : html`
             <ha-card class="ha-bambulab-ssc">
               <div class="ha-bambulab-ssc-screen-container">
-                ${this.page === Page.Main ? this.#renderFrontPage() :
-                  this.page === Page.Controls ? this.#renderControlsPage() :
-                  this.page === Page.Ams ? this.#renderAmsPage() : ''}
+                ${this.page === Page.Controls && !this.hideControls ? this.#renderControlsPage() :
+                  this.page === Page.Ams ? this.#renderAmsPage() : this.#renderFrontPage()}
               </div>
               <panda-accessories .printerDeviceId=${this._device_id}></panda-accessories>
             </ha-card>
@@ -744,7 +783,7 @@ export class A1ScreenCard extends LitElement {
                   ></div>
                 </div>
                 <div class="ha-bambulab-ssc-status-bar minimal">
-                  <div class="ha-bambulab-ssc-status-text">${this.#getPrintStatusText()}</div>
+                  <div class="ha-bambulab-ssc-status-text">${this.#getStatusText()}</div>
                   <div class="ha-bambulab-ssc-status-time">${this.#getRemainingTime()}</div>
                 </div>
               </div>
@@ -844,6 +883,11 @@ export class A1ScreenCard extends LitElement {
             <button class="video-toggle-button" @click="${this.#toggleVideoFeed}" title="${this.showVideoFeed ? 'Return to cover image' : 'Show video feed'}">
               <ha-icon icon="${this.showVideoFeed ? 'mdi:camera' : 'mdi:video'}"></ha-icon>
             </button>
+            ${this.hideControls ? html`
+            <button class="sensor-toggle-button" @click="${this.#toggleExtraControls}" title="Show other sensors">
+              <ha-icon icon="mdi:swap-horizontal"></ha-icon>
+            </button>
+            ` : nothing}
             `}
             ${this.showVideoFeed
               ? html `
@@ -902,14 +946,14 @@ export class A1ScreenCard extends LitElement {
                 ></div>
               </div>
               <div class="ha-bambulab-ssc-status-bar">
-                <div class="ha-bambulab-ssc-status-text">${this.#getPrintStatusText()}</div>
+                <div class="ha-bambulab-ssc-status-text">${this.#getStatusText()}</div>
                 <div class="ha-bambulab-ssc-status-time">${this.#getRemainingTime()}</div>
               </div>
             </div>
           </div>
           `}
         </div>
-        ${this.videoMaximized ? nothing : this.showExtraControls ? this.#renderExtraControlsColumn() : this.#renderMainControlsColumn()}
+        ${this.videoMaximized || this.hideControls ? nothing : this.showExtraControls ? this.#renderExtraControlsColumn() : this.#renderMainControlsColumn()}
       </div>
       ${this.videoMaximized ? nothing : this.showExtraControls ? this.#renderExtraSensorColumn() : this.#renderMainSensorColumn()}
     `;
@@ -917,6 +961,7 @@ export class A1ScreenCard extends LitElement {
 
   #renderMainControlsColumn() {
     const hasLight = !!this._deviceEntities["chamber_light"]?.entity_id;
+    const secondLight = this._deviceEntities["second_light"];
     return html`
       <div class="ha-bambulab-ssc-control-buttons">
         ${hasLight ? html`
@@ -927,6 +972,14 @@ export class A1ScreenCard extends LitElement {
         ` : html`
           <button class="ha-bambulab-ssc-control-button invisible-placeholder" aria-hidden="true" tabindex="-1"></button>
         `}
+        ${secondLight ? html`
+          <button class="ha-bambulab-ssc-control-button ${this.#state("second_light")}"
+            title="${this.#attribute("second_light", "friendly_name") ?? "Second light"}"
+            ?disabled="${helpers.isEntityUnavailable(this._hass, secondLight)}"
+            @click="${() => helpers.toggleLight(this._hass, secondLight)}">
+            <ha-icon icon="mdi:lamp"></ha-icon>
+          </button>
+        ` : nothing}
         <button class="ha-bambulab-ssc-control-button" @click="${this.#showFileCache}" title="Show print history/timelapse">
           <ha-icon icon="mdi:list-box-outline"></ha-icon>
         </button>
@@ -1048,9 +1101,10 @@ export class A1ScreenCard extends LitElement {
     if (this._deviceEntities["humidity"]) count++;
     if (this._deviceEntities["chamber_fan"] || this._deviceEntities["chamber_fan_speed"]) count++;
     count++; // cooling fan always present
-    const placeholders = Array.from({ length: 4 - count });
+    if (this._deviceEntities["power_usage"]) count++;
+    const placeholders = Array.from({ length: Math.max(0, 4 - count) });
     return html`
-      <div class="ha-bambulab-ssc-sensors">
+      <div class="ha-bambulab-ssc-sensors ${count > 4 ? "compact" : ""}">
         ${this._deviceEntities["chamber_temp"] ? html`
           <div class="sensor" @click="${() => this.#clickEntity("target_chamber_temperature", false, "chamber_temp")}">
             ${this._deviceEntities["target_chamber_temp"] ? html`
@@ -1102,6 +1156,12 @@ export class A1ScreenCard extends LitElement {
           </div>
           <span class="sensor-value">${this.#state("cooling_fan_speed") ?? '--'}%</span>
         </div>
+        ${this._deviceEntities["power_usage"] ? html`
+          <div class="sensor power-usage" @click="${() => this.#clickEntity("power_usage", true)}">
+            <ha-icon icon="mdi:flash"></ha-icon>
+            <span class="sensor-value">${helpers.getFormattedPower(this._hass, this._deviceEntities["power_usage"])}</span>
+          </div>
+        ` : nothing}
         ${placeholders.map(() => html`
           <div class="sensor invisible-placeholder" aria-hidden="true">
             <div class="twoicons">
@@ -1162,7 +1222,7 @@ export class A1ScreenCard extends LitElement {
               .show_type=${true}
               .spool_anim_reflection=${false}
               .spool_anim_wiggle=${false}
-              .controlBlocked=${!this.#isMqttEncryptionEnabled()}
+              .hideControls=${this.hideControls}
             ></ha-bambulab-spool>
           `
         )}
@@ -1293,6 +1353,15 @@ export class A1ScreenCard extends LitElement {
     return amsList;
   }
 
+  #requestMoveAxis(axis: MoveAxis, distance: number) {
+    if (isMoveAxisWarningConfirmed()) {
+      this.#moveAxis(axis, distance);
+      return;
+    }
+    this.#pendingMove = { axis, distance };
+    this.#showConfirmation("move");
+  }
+
   #moveAxis(axis: MoveAxis, distance: Number) {
     const data = { device_id: this._device_id, axis: '', distance: distance }
     if (axis == MoveAxis.X) {
@@ -1330,7 +1399,7 @@ export class A1ScreenCard extends LitElement {
           A25 25 0 0 0 100 125
           Z"
           transform="rotate(45, 100, 100)"
-          @click=${() => this.#moveAxis(MoveAxis.X, -1)} />
+          @click=${() => this.#requestMoveAxis(MoveAxis.X, -1)} />
 
         <!-- Outer Slice Left -->
         <path class="outer-slice" d="
@@ -1341,7 +1410,7 @@ export class A1ScreenCard extends LitElement {
           A60 60 0 0 0 100 160
           Z"
           transform="rotate(45, 100, 100)"
-          @click=${() => this.#moveAxis(MoveAxis.X, -10)} />
+          @click=${() => this.#requestMoveAxis(MoveAxis.X, -10)} />
 
         <!-- Inner Slice Right -->
         <path class="inner-slice" d="
@@ -1352,7 +1421,7 @@ export class A1ScreenCard extends LitElement {
           A25 25 0 0 0 100 75
           Z"
           transform="rotate(45, 100, 100)"
-          @click=${() => this.#moveAxis(MoveAxis.X, 1)} />
+          @click=${() => this.#requestMoveAxis(MoveAxis.X, 1)} />
 
         <!-- Outer Slice Right -->
         <path class="outer-slice" d="
@@ -1363,7 +1432,7 @@ export class A1ScreenCard extends LitElement {
           A60 60 0 0 0 100 40
           Z"
           transform="rotate(45, 100, 100)"
-          @click=${() => this.#moveAxis(MoveAxis.X, 10)} />
+          @click=${() => this.#requestMoveAxis(MoveAxis.X, 10)} />
 
         <!-- Inner Slice Top -->
         <path class="inner-slice" d="
@@ -1374,7 +1443,7 @@ export class A1ScreenCard extends LitElement {
           A25 25 0 0 0 75 100
           Z"
           transform="rotate(45, 100, 100)"
-          @click=${() => this.#moveAxis(MoveAxis.Y, 1)} />
+          @click=${() => this.#requestMoveAxis(MoveAxis.Y, 1)} />
 
         <!-- Outer Slice Top -->
         <path class="outer-slice" d="
@@ -1385,7 +1454,7 @@ export class A1ScreenCard extends LitElement {
           A60 60 0 0 0 40 100
           Z"
           transform="rotate(45, 100, 100)"
-          @click=${() => this.#moveAxis(MoveAxis.Y, 10)} />
+          @click=${() => this.#requestMoveAxis(MoveAxis.Y, 10)} />
 
         <!-- Inner Slice Bottom -->
         <path class="inner-slice" d="
@@ -1396,7 +1465,7 @@ export class A1ScreenCard extends LitElement {
           A25 25 0 0 0 125 100
           Z"
           transform="rotate(45, 100, 100)"
-          @click=${() => this.#moveAxis(MoveAxis.Y, -1)} />
+          @click=${() => this.#requestMoveAxis(MoveAxis.Y, -1)} />
 
         <!-- Outer Slice Bottom -->
         <path class="outer-slice" d="
@@ -1407,7 +1476,7 @@ export class A1ScreenCard extends LitElement {
           A60 60 0 0 0 160 100
           Z"
           transform="rotate(45, 100, 100)"
-          @click=${() => this.#moveAxis(MoveAxis.Y, -10)} />
+          @click=${() => this.#requestMoveAxis(MoveAxis.Y, -10)} />
       </g>
 
       <!-- Middle circle -->
@@ -1464,17 +1533,17 @@ export class A1ScreenCard extends LitElement {
   #renderBedMoveControls() {
     return html`
       <div class="bed-move-controls-container">
-        <button class="bed-move-control-button" @click=${() => this.#moveAxis(MoveAxis.Z, -10)}>
+        <button class="bed-move-control-button" @click=${() => this.#requestMoveAxis(MoveAxis.Z, -10)}>
           <ha-icon icon="mdi:chevron-double-up"></ha-icon>
         </button>
-        <button class="bed-move-control-button" @click=${() => this.#moveAxis(MoveAxis.Z, -1)}>
+        <button class="bed-move-control-button" @click=${() => this.#requestMoveAxis(MoveAxis.Z, -1)}>
           <ha-icon icon="mdi:chevron-up"></ha-icon>
         </button>
         <ha-icon icon="mdi:train-car-flatbed"></ha-icon>
-        <button class="bed-move-control-button" @click=${() => this.#moveAxis(MoveAxis.Z, 1)}>
+        <button class="bed-move-control-button" @click=${() => this.#requestMoveAxis(MoveAxis.Z, 1)}>
           <ha-icon icon="mdi:chevron-down"></ha-icon>
         </button>
-        <button class="bed-move-control-button" @click=${() => this.#moveAxis(MoveAxis.Z, 10)}>
+        <button class="bed-move-control-button" @click=${() => this.#requestMoveAxis(MoveAxis.Z, 10)}>
           <ha-icon icon="mdi:chevron-double-down"></ha-icon>
         </button>
       </div>

@@ -38,6 +38,12 @@ export default css`
     --mdc-icon-size: 16px;
   }
 
+  /* The nozzle badge is its own chip */
+  .info.nozzle {
+    padding: 0;
+    background: none;
+  }
+
   /* AMS 3H: one chip per drying zone, which needs more room than the title */
   .title.zones-title {
     width: auto;
@@ -69,5 +75,33 @@ export default css`
     align-items: center;
     gap: 2px;
     cursor: pointer;
+  }
+
+  /* AMS HT: the title sits beside the readings when the card is wide enough, and wraps onto its own
+     line above them when it isn't. Both lines fit in the bar, so the card keeps its height. The
+     graphic style sizes itself to its contents, so a long title must not count towards its width; the
+     intrinsic size keeps the bar usable there if the picture fails to load. */
+  .extra-info.ht {
+    contain: inline-size;
+    contain-intrinsic-inline-size: 64px;
+    flex-wrap: wrap;
+    align-content: center;
+    row-gap: 2px;
+  }
+
+  .extra-info.ht .title {
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 0;
+    line-height: 1.2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .extra-info.ht .info-slots {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
   }
 `;
