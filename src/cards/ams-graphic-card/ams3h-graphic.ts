@@ -7,10 +7,10 @@ import { html, LitElement, nothing } from "lit";
 import { property } from "lit/decorators.js";
 import { customElement } from "../../utils/custom-element";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
-import { esc, isBlankColor, trayIsEmpty } from "./geo";
+import { esc, trayIsEmpty } from "./geo";
 import * as helpers from "../../utils/helpers";
 import { findAmsZones } from "../ams-card/zones";
-import { PHOTO_STYLES, PhotoReading, PhotoTool, renderAms3hPhoto } from "./ams3h-photo";
+import { PHOTO_STYLES, PhotoReading, PhotoTool, RACK_PHOTO, renderRackPhoto } from "./rack-photo";
 import {
   connectedNozzleLabel,
   findConnectedNozzleEntity,
@@ -404,33 +404,40 @@ export class Ams3hGraphic extends LitElement {
     return `${Number(amount.toFixed(1))}${sensorUnit}`;
   }
 
-  /* Photo style: the AMS 3H cut from the H3C printer image, see ams3h-photo.ts */
+  /* Photo style: the AMS cut from a photo of its printer, see rack-photo.ts */
   _renderAms3hPhoto(r, slots, active) {
     const hass = this._hass,
       cfg = this._config;
-    const dryingZone = { ...r.zones[0], remaining_drying_time: r.remaining };
-    const drying = this._ams3hDrying(dryingZone);
-    const remaining = hass.states[r.remaining];
-    const countdown =
-      drying.active && ams3hAvailable(remaining) && Number(remaining.state) > 0
-        ? this._ams3hZoneValue(dryingZone, "remaining_drying_time", "")
-        : "";
-    const dryList = [...drying.slots].sort((a, b) => a - b).join(", ");
-    const readings: [PhotoReading, PhotoReading] = [
-      {
-        title: a2pText(hass, "chamber"),
-        temperature: this._ams3hZoneValue(r.zones[1], "temperature", "°C"),
-        humidity: this._ams3hZoneValue(r.zones[1], "humidity", "%"),
-      },
-      {
+    const geo = RACK_PHOTO[r.count === 7 ? "ams3p" : "ams3h"];
+    const panels = this._rackPanels(r);
+    const dryerPanel = panels.find((p) => p?.dryer);
+    const drying = this._ams3hDrying(dryerPanel?.zone || {}, r.count === 9 ? [6, 8] : []);
+    const reading = (panel): PhotoReading | null => {
+      if (!panel) return null;
+      const z = panel.zone;
+      if (!panel.dryer) {
+        return {
+          title: a2pText(hass, "chamber"),
+          temperature: this._ams3hZoneValue(z, "temperature", "°C"),
+          humidity: this._ams3hZoneValue(z, "humidity", "%"),
+        };
+      }
+      const remaining = hass.states[z.remaining_drying_time];
+      const countdown =
+        drying.active && ams3hAvailable(remaining) && Number(remaining.state) > 0
+          ? this._ams3hZoneValue(z, "remaining_drying_time", "")
+          : "";
+      const dryList = [...drying.slots].sort((a, b) => a - b).join(", ");
+      return {
         // While drying, the countdown replaces the slot list (the slots are framed instead)
         title: `${a2pText(hass, "dryBox")}${dryList && !countdown ? ` · ${a2pText(hass, "slots")} ${dryList}` : ""}`,
-        temperature: this._ams3hZoneValue(dryingZone, "temperature", "°C"),
-        humidity: this._ams3hZoneValue(dryingZone, "humidity", "%"),
+        temperature: this._ams3hZoneValue(z, "temperature", "°C"),
+        humidity: this._ams3hZoneValue(z, "humidity", "%"),
         extra: countdown ? `${a2pText(hass, "dryingStatus")} ${countdown}` : undefined,
         drying: drying.active,
-      },
-    ];
+        dryer: true,
+      };
+    };
     const tools: PhotoTool[] = r.tools.map((id, i) => {
       const st = hass.states[id];
       const a = st?.attributes || {};
@@ -441,7 +448,7 @@ export class Ams3hGraphic extends LitElement {
         st.state !== "empty" &&
         a.ams_slot != null &&
         ams3hValidColor(a.color) &&
-        !isBlankColor(a.color);
+        !/^#00000000$/i.test(a.color);
       const stateText =
         st?.state === "mounted"
           ? a2pText(hass, "mounted")
@@ -469,16 +476,18 @@ export class Ams3hGraphic extends LitElement {
           .join(" · "),
       };
     });
-    const svg = renderAms3hPhoto(
+    const svg = renderRackPhoto(
+      geo,
       {
         slots,
         active,
         dryingSlots: drying.active ? drying.slots : new Set<number>(),
         showLabels: cfg.show_labels !== false,
         showEmptyLabel: !!cfg.show_empty_label,
-        readings: cfg.show_info_bar !== false ? readings : undefined,
+        readings:
+          cfg.show_info_bar !== false ? [reading(panels[0]), reading(panels[1])] : undefined,
         tools,
-        ariaLabel: `AMS-3H${a2pText(hass, "spoolStatus")}`,
+        ariaLabel: `${r.count === 7 ? "AMS-3P" : "AMS-3H"}${a2pText(hass, "spoolStatus")}`,
       },
       a2pText(hass, "inUse")
     );
