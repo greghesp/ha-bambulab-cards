@@ -478,6 +478,7 @@ export class Ams3hGraphic extends LitElement {
       const entity = states[z[key]];
       if (!ams3hAvailable(entity)) return "—";
       const sensorUnit = entity.attributes?.unit_of_measurement || unit;
+      if (key === "temperature") return this._hass.formatEntityState(entity).replace(/\s/g, "");
       if (key !== "remaining_drying_time") return entity.state + sensorUnit;
       const amount = Number(entity.state);
       if (!Number.isFinite(amount)) return entity.state + sensorUnit;
@@ -533,8 +534,7 @@ export class Ams3hGraphic extends LitElement {
         188,
         value("temperature", "°C"),
         23,
-        'class="zone-temperature"' +
-          (isDryingZone ? "" : ' text-anchor="end"') +
+        'class="zone-temperature" text-anchor="end"' +
           (heating ? ' style="fill:var(--a2p-drying-temperature)"' : "")
       ) +
       (drying ? ams3hText(x, 222, drying, 26, 'class="zone-time"') : "") +
@@ -648,8 +648,14 @@ export class Ams3hGraphic extends LitElement {
           : 0;
       el.setAttribute("transform", "translate(" + offset + " 0)");
       if (!el.dataset.right) {
+        const humidityText = el.querySelector<SVGTextElement>("text")!;
+        const temperatureX =
+          Number(humidityText.getAttribute("x")) + humidityText.getBBox().width + offset;
         el.parentElement
-          ?.querySelectorAll<SVGTextElement>(".zone-temperature,.zone-time")
+          ?.querySelectorAll<SVGTextElement>(".zone-temperature")
+          .forEach((value) => value.setAttribute("x", String(temperatureX)));
+        el.parentElement
+          ?.querySelectorAll<SVGTextElement>(".zone-time")
           .forEach((value) => value.setAttribute("x", String(x + (size * 5.8) / 24 + offset)));
       }
     });
