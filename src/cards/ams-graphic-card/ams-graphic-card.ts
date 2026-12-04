@@ -104,7 +104,7 @@ export class AmsGraphicCard extends LitElement {
   /* Match the graphic style of the integration's own AMS card: 4 rows (plus 1 for the info
      bar), with AMS HT spanning a single column */
   public getGridOptions() {
-    if (this._isRackPhoto()) return { columns: 6, min_columns: 4, rows: "auto" };
+    if (this._isRackPhoto()) return { columns: "full", min_columns: 6, rows: "auto" };
     if (rackSlotCount(this._resolve().variantKey))
       return { columns: "full", min_columns: 6, rows: 5, min_rows: 5 };
     const layout = this.getLayoutOptions();

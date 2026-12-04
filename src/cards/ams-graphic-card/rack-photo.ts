@@ -52,7 +52,7 @@ export interface RackPhotoGeo {
   dryBox?: Rect;
   frontPctY: number;
   frontLabelY: number;
-  backChipY: number;
+  backLabelY: number;
   readY: number;
   readX: [number, number];
   tools: { y: number; x0: number; step: number; w: number };
@@ -78,9 +78,9 @@ export const RACK_PHOTO: { [variant: string]: RackPhotoGeo } = {
     backClip: [58, 70],
     frost: { x: 40, y: 200, w: 800, h: 152 },
     dryBox: { x: 386, y: 12, w: 290, h: 116 },
-    frontPctY: 220,
+    frontPctY: 136,
     frontLabelY: 318,
-    backChipY: 110,
+    backLabelY: 110,
     readY: 486,
     readX: [96, 466],
     tools: { y: 598, x0: 86, step: 78.5, w: 72 },
@@ -102,9 +102,9 @@ export const RACK_PHOTO: { [variant: string]: RackPhotoGeo } = {
     backH: 160,
     backBandCY: 150,
     backClip: [90, 65],
-    frontPctY: 212,
+    frontPctY: 134,
     frontLabelY: 312,
-    backChipY: 132,
+    backLabelY: 132,
     readY: 472,
     readX: [96, 466],
     tools: { y: 642, x0: 103, step: 98, w: 80 },
@@ -236,7 +236,7 @@ function reading(x: number, y: number, r: PhotoReading): string {
   return (
     `<g class="reading${r.dryer ? " dry" : ""}${r.drying ? " drying" : ""}">` +
     `<rect x="${x}" y="${y}" width="${READ_W}" height="${READ_H}" rx="14"/>` +
-    text(x + 18, y + 26, title, 21, 'text-anchor="start" class="reading-title"') +
+    text(x + 18, y + 26, title, 25, 'text-anchor="start" class="reading-title"') +
     text(x + 18, y + 64, r.temperature, 34, 'text-anchor="start" class="reading-temp"') +
     text(x + READ_W - 18, y + 64, r.humidity, 34, 'text-anchor="end" class="reading-hum"') +
     "</g>"
@@ -354,21 +354,12 @@ export function renderRackPhoto(g: RackPhotoGeo, o: PhotoOptions, inUse: string)
         s.offline,
         front
       );
-    if (front) {
-      if (known(s)) out += chip(cx, g.frontPctY, s.remaining, 24, 34, 100);
-      if (o.showLabels && (!(s.empty || s.offline) || o.showEmptyLabel)) {
-        const type = s.material.length > 6 ? s.material.slice(0, 5) + "…" : s.material;
-        out += chip(cx, g.frontLabelY, `${s.number} · ${type}`, 21, 32, w - 4);
-      }
-    } else {
-      out += chip(
-        cx,
-        g.backChipY,
-        known(s) ? `${s.number} · ${s.remaining}` : String(s.number),
-        20,
-        30,
-        w - 12
-      );
+    if (known(s)) {
+      out += chip(cx, front ? g.frontPctY : g.backClip[0] - 20, s.remaining, 20, 30, w - 12);
+    }
+    if (o.showLabels && (!(s.empty || s.offline) || o.showEmptyLabel)) {
+      const type = s.material.length > 6 ? s.material.slice(0, 5) + "…" : s.material;
+      out += chip(cx, front ? g.frontLabelY : g.backLabelY, type, 28, 42, w - 4);
     }
     if (drying)
       out += `<rect class="drying-frame" x="${cx - w / 2 + 2}" y="${y + 2}" width="${w - 4}" height="${h - 4}" rx="10"/>`;
