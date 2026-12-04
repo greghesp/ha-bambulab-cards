@@ -373,7 +373,12 @@ export class Ams3hGraphic extends LitElement {
     const entity = states[z[key]];
     if (!ams3hAvailable(entity)) return "—";
     const sensorUnit = entity.attributes?.unit_of_measurement || unit;
-    if (key !== "remaining_drying_time") return entity.state + sensorUnit;
+    if (key === "temperature") {
+      return helpers.getFormattedEntityState(this._hass, z[key]);
+    }
+    if (key !== "remaining_drying_time") {
+      return this._hass.formatEntityState(entity).replace(/\s/g, "");
+    }
     const amount = Number(entity.state);
     if (!Number.isFinite(amount)) return entity.state + sensorUnit;
     if (
