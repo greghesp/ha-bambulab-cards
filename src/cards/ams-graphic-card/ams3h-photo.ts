@@ -154,7 +154,7 @@ function reading(x: number, r: PhotoReading, cls: string): string {
   return (
     `<g class="reading ${cls}${r.drying ? " drying" : ""}">` +
     `<rect x="${x}" y="${READ_Y}" width="${READ_W}" height="${READ_H}" rx="14"/>` +
-    text(x + 18, READ_Y + 26, title, 25, 'text-anchor="start" class="reading-title"') +
+    text(x + 18, READ_Y + 26, title, 21, 'text-anchor="start" class="reading-title"') +
     text(x + 18, READ_Y + 64, r.temperature, 34, 'text-anchor="start" class="reading-temp"') +
     text(x + READ_W - 18, READ_Y + 64, r.humidity, 34, 'text-anchor="end" class="reading-hum"') +
     "</g>"
@@ -269,12 +269,23 @@ export function renderAms3hPhoto(o: PhotoOptions, inUse: string): string {
         s.offline,
         front
       );
-    const hasFilament = !s.empty && !s.offline;
-    const pct = pctChip(s);
-    if (pct && hasFilament) g += chip(cx, front ? 136 : 38, pct, 20, 30, 110);
-    if (o.showLabels && (hasFilament || o.showEmptyLabel)) {
-      const type = s.material.length > 6 ? s.material.slice(0, 5) + "…" : s.material;
-      g += chip(cx, front ? 318 : 108, type, 28, 42, 118);
+    if (front) {
+      const pct = pctChip(s);
+      if (pct && !s.empty && !s.offline) g += chip(cx, 220, pct, 24, 34, 100);
+      if (o.showLabels && (!(s.empty || s.offline) || o.showEmptyLabel)) {
+        const type = s.material.length > 6 ? s.material.slice(0, 5) + "…" : s.material;
+        g += chip(cx, 318, `${s.number} · ${type}`, 21, 32, 118);
+      }
+    } else {
+      const pct = pctChip(s);
+      g += chip(
+        cx,
+        110,
+        pct && !s.empty && !s.offline ? `${s.number} · ${pct}` : String(s.number),
+        20,
+        30,
+        110
+      );
     }
     if (drying)
       g += `<rect class="drying-frame" x="${cx - w / 2 + 2}" y="${y + 2}" width="${w - 4}" height="${h - 4}" rx="10"/>`;
