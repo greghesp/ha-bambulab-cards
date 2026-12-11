@@ -48,6 +48,7 @@ export interface RackPhotoGeo {
   backH: number;
   backBandCY: number;
   backClip: [number, number]; // y, height
+  backPctY: number;
   frost?: Rect; // frosted lower front, for a light photo interior
   dryBox?: Rect;
   frontPctY: number;
@@ -78,9 +79,10 @@ export const RACK_PHOTO: { [variant: string]: RackPhotoGeo } = {
     backClip: [58, 70],
     frost: { x: 40, y: 200, w: 800, h: 152 },
     dryBox: { x: 386, y: 12, w: 290, h: 116 },
-    frontPctY: 136,
+    frontPctY: 250,
     frontLabelY: 318,
-    backLabelY: 110,
+    backPctY: 93,
+    backLabelY: 131,
     readY: 486,
     readX: [96, 466],
     tools: { y: 598, x0: 86, step: 78.5, w: 72 },
@@ -102,9 +104,10 @@ export const RACK_PHOTO: { [variant: string]: RackPhotoGeo } = {
     backH: 160,
     backBandCY: 150,
     backClip: [90, 65],
-    frontPctY: 134,
+    frontPctY: 250,
     frontLabelY: 312,
-    backLabelY: 132,
+    backPctY: 122.5,
+    backLabelY: 153,
     readY: 472,
     readX: [96, 466],
     tools: { y: 642, x0: 103, step: 98, w: 80 },
@@ -361,7 +364,7 @@ export function renderRackPhoto(g: RackPhotoGeo, o: PhotoOptions, inUse: string)
         front
       );
     if (known(s)) {
-      out += chip(cx, front ? g.frontPctY : g.backClip[0] - 20, s.remaining, 20, 30, w - 12);
+      out += chip(cx, front ? g.frontPctY : g.backPctY, s.remaining, 20, 30, w - 12);
     }
     if (o.showLabels && (!(s.empty || s.offline) || o.showEmptyLabel)) {
       const type = s.material.length > 6 ? s.material.slice(0, 5) + "…" : s.material;

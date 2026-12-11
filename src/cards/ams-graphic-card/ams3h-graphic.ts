@@ -705,6 +705,9 @@ export class Ams3hGraphic extends LitElement {
   _ams3hSlot(s, active, hasActive, drying) {
     const x = rackSlotX(s.number, s.count),
       y = s.number % 2 === 0 ? 80 : 292;
+    const backRow = s.number % 2 === 0;
+    const percentageY = backRow ? 40 : 38;
+    const materialY = y + (backRow ? 184 : 174);
     const cls = `slot${drying ? " drying" : ""}${active ? " active" : hasActive ? " dimmed" : ""}${s.empty ? " empty" : ""}${s.offline ? " offline" : ""}`;
     const label = s.external ? `${s.number}-EXT` : s.number;
     const title = `${label} · ${s.material} · ${s.name} · ${s.remaining}${active ? a2pText(this?._hass, "inUse") : ""}`;
@@ -746,9 +749,9 @@ export class Ams3hGraphic extends LitElement {
           ${
             s.empty || s.offline
               ? `<circle r="51" fill="#1e1e1e" stroke="#555" stroke-width="2" stroke-dasharray="4 4"/>${ams3hText(0, 9, s.offline ? "—" : "/", 26, 'text-anchor="middle" fill="#888"')}`
-              : `<circle r="51" fill="#282828" stroke="#686868" stroke-width="3"/>${segments}<circle r="46" fill="url(#spool-shade)"/><circle r="20" fill="#131313" stroke="#555" stroke-width="4"/>${s.pct ? ams3hText(0, 7, s.pct, 18, 'text-anchor="middle" fill="#e8e8e8"') : ""}<path d="M35 0h9" stroke="#888" stroke-opacity=".5" stroke-width="6" stroke-linecap="round"/>${spin}`
+                : `<circle r="51" fill="#282828" stroke="#686868" stroke-width="3"/>${segments}<circle r="46" fill="url(#spool-shade)"/><circle r="20" fill="#131313" stroke="#555" stroke-width="4"/>${s.pct ? ams3hText(0, percentageY, s.pct, 18, 'text-anchor="middle" fill="#e8e8e8"') : ""}<path d="M35 0h9" stroke="#888" stroke-opacity=".5" stroke-width="6" stroke-linecap="round"/>${spin}`
           }
-        </g>${this._config.show_labels !== false && (!s.empty || this._config.show_empty_label) ? ams3hText(x, y + 174, s.material.length > 13 ? s.material.slice(0, 12) + "…" : s.material, 25, 'class="slot-label" text-anchor="middle"') : ""}</g>`;
+              </g>${this._config.show_labels !== false && (!s.empty || this._config.show_empty_label) ? ams3hText(x, materialY, s.material.length > 13 ? s.material.slice(0, 12) + "…" : s.material, 25, 'class="slot-label" text-anchor="middle"') : ""}</g>`;
   }
   _ams3hPath(s, active) {
     const x = rackSlotX(s.number, s.count),
