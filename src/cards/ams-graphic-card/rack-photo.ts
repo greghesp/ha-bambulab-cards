@@ -48,6 +48,7 @@ export interface RackPhotoGeo {
   backH: number;
   backBandCY: number;
   backClip: [number, number]; // y, height
+  backPctY: number;
   frost?: Rect; // frosted lower front, for a light photo interior
   dryBox?: Rect;
   frontPctY: number;
@@ -78,9 +79,10 @@ export const RACK_PHOTO: { [variant: string]: RackPhotoGeo } = {
     backClip: [58, 70],
     frost: { x: 40, y: 200, w: 800, h: 152 },
     dryBox: { x: 386, y: 12, w: 290, h: 116 },
-    frontPctY: 136,
+    frontPctY: 250,
     frontLabelY: 318,
-    backLabelY: 110,
+    backPctY: 93,
+    backLabelY: 131,
     readY: 486,
     readX: [96, 466],
     tools: { y: 598, x0: 86, step: 78.5, w: 72 },
@@ -102,9 +104,10 @@ export const RACK_PHOTO: { [variant: string]: RackPhotoGeo } = {
     backH: 160,
     backBandCY: 150,
     backClip: [90, 65],
-    frontPctY: 134,
+    frontPctY: 250,
     frontLabelY: 312,
-    backLabelY: 132,
+    backPctY: 122.5,
+    backLabelY: 153,
     readY: 472,
     readX: [96, 466],
     tools: { y: 642, x0: 103, step: 98, w: 80 },
@@ -114,6 +117,10 @@ export const RACK_PHOTO: { [variant: string]: RackPhotoGeo } = {
 const READ_W = 312,
   READ_H = 96,
   TOOL_H = 92;
+
+export function thermometerIcon(x: number, y: number, size: number, color = "#e53935"): string {
+  return `<foreignObject x="${x}" y="${y}" width="${size}" height="${size}"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${size}px;height:${size}px"><ha-icon icon="mdi:thermometer" style="--mdc-icon-size:${size}px;color:${color}"></ha-icon></div></foreignObject>`;
+}
 
 export interface PhotoSlot {
   entity: string;
@@ -237,7 +244,9 @@ function reading(x: number, y: number, r: PhotoReading): string {
     `<g class="reading${r.dryer ? " dry" : ""}${r.drying ? " drying" : ""}">` +
     `<rect x="${x}" y="${y}" width="${READ_W}" height="${READ_H}" rx="14"/>` +
     text(x + 18, y + 26, title, 25, 'text-anchor="start" class="reading-title"') +
-    text(x + 18, y + 64, r.temperature, 34, 'text-anchor="start" class="reading-temp"') +
+    thermometerIcon(x + 18, y + 48, 32) +
+    text(x + 58, y + 64, r.temperature, 34, 'text-anchor="start" class="reading-temp"') +
+    `<g transform="translate(${x + READ_W - 110} ${y + 51}) scale(1.2)"><path d="M12 3.3c3.3 4.4 6.2 7.6 6.2 10.8a6.2 6.2 0 1 1-12.4 0C5.8 10.9 8.7 7.7 12 3.3Z" fill="#2196f3" stroke="#2196f3" stroke-width="1.5" stroke-linejoin="round"/></g>` +
     text(x + READ_W - 18, y + 64, r.humidity, 34, 'text-anchor="end" class="reading-hum"') +
     "</g>"
   );
@@ -355,7 +364,7 @@ export function renderRackPhoto(g: RackPhotoGeo, o: PhotoOptions, inUse: string)
         front
       );
     if (known(s)) {
-      out += chip(cx, front ? g.frontPctY : g.backClip[0] - 20, s.remaining, 20, 30, w - 12);
+      out += chip(cx, front ? g.frontPctY : g.backPctY, s.remaining, 20, 30, w - 12);
     }
     if (o.showLabels && (!(s.empty || s.offline) || o.showEmptyLabel)) {
       const type = s.material.length > 6 ? s.material.slice(0, 5) + "…" : s.material;

@@ -370,7 +370,8 @@ export default css`
     gap: 0;
   }
 
-  .sensor:last-child {
+  .sensor:last-child,
+  .sensor:has(+ .ams) {
     border-bottom: none;
   }
 
@@ -582,6 +583,15 @@ export default css`
     background-color: var(--primary-color);
   }
 
+  .rack-container {
+    margin-top: 4px;
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    --ha-bambulab-spool-min-height: 81px;
+  }
+
   .spool-container {
     display: flex;
     flex-direction: row;
@@ -751,13 +761,6 @@ export default css`
       drop-shadow(0 0 0.5px #000)
       drop-shadow(0 0 0.5px #000)
       drop-shadow(0 0 0.5px #000);
-  }
-
-  .ams-divider {
-    border-top: 1px solid var(--divider-color);
-    width: 100%;
-    margin: 0 0 0 0;
-    height: 0;
   }
 
   .video-maximize-btn,

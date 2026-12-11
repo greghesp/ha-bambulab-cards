@@ -108,9 +108,10 @@ export class AmsGraphicCard extends LitElement {
     if (rackSlotCount(this._resolve().variantKey))
       return { columns: "full", min_columns: 6, rows: 5, min_rows: 5 };
     const layout = this.getLayoutOptions();
+    // getLayoutOptions counts columns out of 4; getGridOptions counts out of 12
     return {
-      columns: layout.grid_columns,
-      min_columns: layout.grid_min_columns,
+      columns: layout.grid_columns * 3,
+      min_columns: layout.grid_min_columns * 3,
       rows: layout.grid_rows,
       min_rows: layout.grid_min_rows,
     };

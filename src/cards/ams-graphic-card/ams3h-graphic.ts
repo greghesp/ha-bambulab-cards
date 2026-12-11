@@ -10,7 +10,14 @@ import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { esc, trayIsEmpty } from "./geo";
 import * as helpers from "../../utils/helpers";
 import { findAmsZones } from "../ams-card/zones";
-import { PHOTO_STYLES, PhotoReading, PhotoTool, RACK_PHOTO, renderRackPhoto } from "./rack-photo";
+import {
+  PHOTO_STYLES,
+  PhotoReading,
+  PhotoTool,
+  RACK_PHOTO,
+  renderRackPhoto,
+  thermometerIcon,
+} from "./rack-photo";
 import {
   connectedNozzleLabel,
   findConnectedNozzleEntity,
@@ -370,6 +377,10 @@ export class Ams3hGraphic extends LitElement {
     );
   }
 
+  static temperatureIcon(x, y, size = 28) {
+    return thermometerIcon(x, y, size, "#e53935");
+  }
+
   _ams3hDrying(z, fallbackSlots = [6, 8]) {
     const entities = ["temperature", "humidity", "remaining_drying_time"]
       .map((key) => this._hass.states[z[key]])
@@ -583,12 +594,13 @@ export class Ams3hGraphic extends LitElement {
       Ams3hGraphic.humidityIcon(states[z.humidity]?.state, 'x="' + (x + 1) + '" y="130"', 24) +
       ams3hText(x + 30, 150, value("humidity", "%"), 23) +
       "</g>" +
+      Ams3hGraphic.temperatureIcon(x + 1, 166, 24) +
       ams3hText(
-        x,
+        x + 30,
         188,
         value("temperature", "°C"),
         23,
-        'class="zone-temperature"' + (heating ? ' style="fill:var(--a2p-drying-temperature)"' : "")
+        'text-anchor="start" class="zone-temperature"' + (heating ? ' style="fill:var(--a2p-drying-temperature)"' : "")
       ) +
       (drying ? ams3hText(x, 222, drying, 17, 'class="zone-time"') : "") +
       "</g>"
@@ -693,6 +705,9 @@ export class Ams3hGraphic extends LitElement {
   _ams3hSlot(s, active, hasActive, drying) {
     const x = rackSlotX(s.number, s.count),
       y = s.number % 2 === 0 ? 80 : 292;
+    const backRow = s.number % 2 === 0;
+    const percentageY = backRow ? 40 : 38;
+    const materialY = y + (backRow ? 184 : 174);
     const cls = `slot${drying ? " drying" : ""}${active ? " active" : hasActive ? " dimmed" : ""}${s.empty ? " empty" : ""}${s.offline ? " offline" : ""}`;
     const label = s.external ? `${s.number}-EXT` : s.number;
     const title = `${label} · ${s.material} · ${s.name} · ${s.remaining}${active ? a2pText(this?._hass, "inUse") : ""}`;
@@ -734,9 +749,9 @@ export class Ams3hGraphic extends LitElement {
           ${
             s.empty || s.offline
               ? `<circle r="51" fill="#1e1e1e" stroke="#555" stroke-width="2" stroke-dasharray="4 4"/>${ams3hText(0, 9, s.offline ? "—" : "/", 26, 'text-anchor="middle" fill="#888"')}`
-              : `<circle r="51" fill="#282828" stroke="#686868" stroke-width="3"/>${segments}<circle r="46" fill="url(#spool-shade)"/><circle r="20" fill="#131313" stroke="#555" stroke-width="4"/>${s.pct ? ams3hText(0, 7, s.pct, 18, 'text-anchor="middle" fill="#e8e8e8"') : ""}<path d="M35 0h9" stroke="#888" stroke-opacity=".5" stroke-width="6" stroke-linecap="round"/>${spin}`
+                : `<circle r="51" fill="#282828" stroke="#686868" stroke-width="3"/>${segments}<circle r="46" fill="url(#spool-shade)"/><circle r="20" fill="#131313" stroke="#555" stroke-width="4"/>${s.pct ? ams3hText(0, percentageY, s.pct, 18, 'text-anchor="middle" fill="#e8e8e8"') : ""}<path d="M35 0h9" stroke="#888" stroke-opacity=".5" stroke-width="6" stroke-linecap="round"/>${spin}`
           }
-        </g>${this._config.show_labels !== false && (!s.empty || this._config.show_empty_label) ? ams3hText(x, y + 174, s.material.length > 13 ? s.material.slice(0, 12) + "…" : s.material, 25, 'class="slot-label" text-anchor="middle"') : ""}</g>`;
+              </g>${this._config.show_labels !== false && (!s.empty || this._config.show_empty_label) ? ams3hText(x, materialY, s.material.length > 13 ? s.material.slice(0, 12) + "…" : s.material, 25, 'class="slot-label" text-anchor="middle"') : ""}</g>`;
   }
   _ams3hPath(s, active) {
     const x = rackSlotX(s.number, s.count),

@@ -5,12 +5,12 @@ import { html, LitElement, nothing } from "lit";
 import { provide } from "@lit/context";
 
 import { registerCustomCard } from "../../utils/custom-cards";
-import { INTEGRATION_DOMAIN, MANUFACTURER, AMS_MODELS, AMS_3P_MODEL, RACK_AMS_TRAYS } from "../../const";
+import { INTEGRATION_DOMAIN, MANUFACTURER, AMS_MODELS, RACK_AMS_TRAYS } from "../../const";
 import { AMS_CARD_EDITOR_NAME, AMS_CARD_NAME } from "./const";
 import styles from "./card.styles";
 import "./vector-ams-card/vector-ams-card";
 import "./graphic-ams-card/graphic-ams-card";
-import { AmsZone, findAmsZones, findDryBoxZone, layoutAms3h, layoutAms3p } from "./zones";
+import { AmsZone, findAmsZones, layoutRackAms } from "./zones";
 import { findConnectedNozzleEntity } from "../shared-components/nozzle-badge/nozzle-badge";
 import { entitiesContext, hassContext, showInfoBarContext, nodeRedContext } from "../../utils/context";
 
@@ -241,9 +241,7 @@ export class AMS_CARD extends LitElement {
 
   /* The back row, the AMS 3H's dry box and the front row, laid out like the unit */
   #rackAmsLayout(zones: AmsZone[]) {
-    if (this._device()?.model === AMS_3P_MODEL) return layoutAms3p(this._trays);
-    const dryBox = findDryBoxZone(zones);
-    return dryBox ? layoutAms3h(this._trays, dryBox) : undefined;
+    return layoutRackAms(this._device()?.model, this._trays, zones);
   }
 
   render() {
