@@ -10,7 +10,14 @@ import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { esc, trayIsEmpty } from "./geo";
 import * as helpers from "../../utils/helpers";
 import { findAmsZones } from "../ams-card/zones";
-import { PHOTO_STYLES, PhotoReading, PhotoTool, RACK_PHOTO, renderRackPhoto } from "./rack-photo";
+import {
+  PHOTO_STYLES,
+  PhotoReading,
+  PhotoTool,
+  RACK_PHOTO,
+  renderRackPhoto,
+  thermometerIcon,
+} from "./rack-photo";
 import {
   connectedNozzleLabel,
   findConnectedNozzleEntity,
@@ -370,6 +377,10 @@ export class Ams3hGraphic extends LitElement {
     );
   }
 
+  static temperatureIcon(x, y, size = 28) {
+    return thermometerIcon(x, y, size, "#e53935");
+  }
+
   _ams3hDrying(z, fallbackSlots = [6, 8]) {
     const entities = ["temperature", "humidity", "remaining_drying_time"]
       .map((key) => this._hass.states[z[key]])
@@ -583,12 +594,13 @@ export class Ams3hGraphic extends LitElement {
       Ams3hGraphic.humidityIcon(states[z.humidity]?.state, 'x="' + (x + 1) + '" y="130"', 24) +
       ams3hText(x + 30, 150, value("humidity", "%"), 23) +
       "</g>" +
+      Ams3hGraphic.temperatureIcon(x + 1, 166, 24) +
       ams3hText(
-        x,
+        x + 30,
         188,
         value("temperature", "°C"),
         23,
-        'class="zone-temperature"' + (heating ? ' style="fill:var(--a2p-drying-temperature)"' : "")
+        'text-anchor="start" class="zone-temperature"' + (heating ? ' style="fill:var(--a2p-drying-temperature)"' : "")
       ) +
       (drying ? ams3hText(x, 222, drying, 17, 'class="zone-time"') : "") +
       "</g>"

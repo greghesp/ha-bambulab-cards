@@ -7,6 +7,7 @@
  * translation_key, never by entity id, which follows the Home Assistant language.
  */
 import type { Entity } from "../../utils/helpers";
+import { AMS_3P_MODEL } from "../../const";
 
 const ZONE_SENSORS = {
   humidity: "zone_humidity",
@@ -110,6 +111,17 @@ export function layoutAms3h<T>(
     dryBox: { zone: dryBox, spools: inBox.map((t) => t.spool) },
     front: rest.filter((t) => t.tray % 2 === 1).map((t) => t.spool),
   };
+}
+
+/** The rack layout for an AMS 3H (needs its dry box zone) or AMS 3P; undefined if neither. */
+export function layoutRackAms<T>(
+  model: string | undefined,
+  trays: { tray: number; spool: T }[],
+  zones: AmsZone[]
+): RackAmsLayout<T> | undefined {
+  if (model === AMS_3P_MODEL) return layoutAms3p(trays);
+  const dryBox = findDryBoxZone(zones);
+  return dryBox ? layoutAms3h(trays, dryBox) : undefined;
 }
 
 /** Splits trays into the AMS 3P rows: trays 2, 4 and 6 in back and 1, 3, 5 and 7 in front. */

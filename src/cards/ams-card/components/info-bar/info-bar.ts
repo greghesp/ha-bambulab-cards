@@ -50,56 +50,18 @@ export class InfoBar extends LitElement {
   }
 
   getHumidityColor() {
-    switch (this.hass.states[this._entities.humidityIndex?.entity_id]?.state) {
-      case "1":
-        return "#e0f7fa"; // very light blue
-      case "2":
-        return "#81d4fa"; // light blue
-      case "3":
-        return "#29b6f6"; // medium blue
-      case "4":
-        return "#0288d1"; // deeper blue
-      case "5":
-        return "#01579b"; // darkest blue
-      default:
-        return "white"; // fallback if index is outside 1-5
-    }
+    return "#2196f3";
   }
 
   getTemperatureColor() {
-    // Ensure temperature is within 0–30 if you want to clamp out-of-range values:
-    let temp = parseFloat(this.hass.states[this._entities.temperature.entity_id].state);
-    const unit =
-      this.hass.states[this._entities.temperature.entity_id].attributes.unit_of_measurement;
-
-    if (unit !== "°C") {
-      temp = ((temp - 32) * 5) / 9;
-    }
-
-    if (temp < 0) return "red";
-
-    switch (true) {
-      case temp >= 0 && temp <= 5:
-        return "#0000ff"; // coldest shade (blue)
-      case temp <= 10:
-        return "#0084ff";
-      case temp <= 15:
-        return "#47baa5";
-      case temp <= 20:
-        return "#48af1c";
-      case temp <= 25:
-        return "#ffa500";
-      case temp >= 30:
-        return "#ff4500"; // hottest shade (orange/red)
-      default:
-        return "white";
-    }
+    return "#e53935";
   }
 
   /* One reading of an AMS 3H zone; nothing while its sensor has no value */
   #renderZoneReading(entity: helpers.Entity | undefined, icon: string, label: string) {
     const stateObj = entity ? this.hass.states[entity.entity_id] : undefined;
     if (!stateObj || ["unavailable", "unknown", ""].includes(stateObj.state)) return nothing;
+    const color = icon === "mdi:thermometer" ? "#e53935" : icon === "mdi:water" ? "#2196f3" : "inherit";
     const value = this.hass.formatEntityState(stateObj);
     const open = () => helpers.showEntityMoreInfo(this, entity!);
     return html`<span
@@ -116,7 +78,13 @@ export class InfoBar extends LitElement {
         }
       }}
     >
-      ${this._showIcons ? html`<ha-icon icon=${icon} aria-hidden="true" />` : nothing}
+      ${this._showIcons
+        ? html`<ha-icon
+            icon=${icon}
+            aria-hidden="true"
+            style="color: ${color}"
+          />`
+        : nothing}
       <span>${value}</span>
     </span>`;
   }

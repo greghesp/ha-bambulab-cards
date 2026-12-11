@@ -9,6 +9,9 @@ import { consume } from "@lit/context";
 import "~/cards/shared-components/confirmation-prompt/confirmation-prompt";
 import "~/cards/shared-components/skip-objects";
 import "~/cards/ams-card/vector-ams-card/vector-ams-card";
+import "~/cards/shared-components/rack-ams/rack-ams";
+import { findAmsZones, layoutRackAms, RackAmsLayout } from "~/cards/ams-card/zones";
+import { RACK_AMS_TRAYS } from "~/const";
 import "~/cards/shared-components/print-history-popup";
 import { isMoveAxisWarningConfirmed, setMoveAxisWarningConfirmed } from "./move-axis-warning";
 
@@ -41,6 +44,8 @@ interface AMS {
   device_id: string;
   active: boolean;
   spools: string[];
+  // The AMS 3H and AMS 3P are laid out like the unit, in a back and a front row
+  rackLayout?: RackAmsLayout<{ entity_id: string }>;
 }
 
 const processedCoverImages = new Map<string, { source: string; image: string }>();
@@ -95,6 +100,7 @@ export class A1ScreenCard extends LitElement {
 
   // The move waiting for the move axis warning to be confirmed.
   #pendingMove: { axis: MoveAxis; distance: number } | null = null;
+  #amsIncomplete = false;
 
   @state() private showSkipObjects = false;
 
@@ -224,6 +230,10 @@ export class A1ScreenCard extends LitElement {
   }
 
   updated(changedProperties) {
+    // Tray attributes and zones can arrive after the first build
+    if (changedProperties.has("_hass") && this.#amsIncomplete && this._hass) {
+      this.#getAMSList();
+    }
     if (changedProperties.has("coverImage")) {
       this.#updateCoverImage();
     }
@@ -1083,7 +1093,6 @@ export class A1ScreenCard extends LitElement {
             <span class="sensor-value">&nbsp</span>
           </div>
         `)}
-        <div class="ams-divider"></div>
         <div class="ams" @click="${this.#showAmsPage}">
           ${this.#renderAMSSvg(this._selectedAmsIndex, false)}
         </div>
@@ -1168,7 +1177,6 @@ export class A1ScreenCard extends LitElement {
             <span class="sensor-value">&nbsp</span>
           </div>
         `)}
-        <div class="ams-divider"></div>
         <div class="ams" @click="${this.#showAmsPage}">
           ${this.#renderAMSSvg(this._selectedAmsIndex, false)}
         </div>
@@ -1209,21 +1217,33 @@ export class A1ScreenCard extends LitElement {
         </div>
       </div>
 
-      <div class="spool-container">
-        ${this._amsList[this._selectedAmsIndex]?.spools.map(
-          spool => html`
-            <ha-bambulab-spool
-              .key="${spool}"
-              .entity_id="${spool}"
-              .tag_uid=${0}
-              .show_type=${true}
-              .spool_anim_reflection=${false}
-              .spool_anim_wiggle=${false}
-              .hideControls=${this.hideControls}
-            ></ha-bambulab-spool>
-          `
-        )}
-      </div>
+      ${this._amsList[this._selectedAmsIndex]?.rackLayout ? html`
+        <div class="rack-container">
+          <ha-bambulab-rack-ams
+            .layout=${this._amsList[this._selectedAmsIndex].rackLayout}
+            .showType=${false}
+            .spoolAnimReflection=${false}
+            .spoolAnimWiggle=${false}
+            .hideControls=${this.hideControls}
+          ></ha-bambulab-rack-ams>
+        </div>
+      ` : html`
+        <div class="spool-container">
+          ${this._amsList[this._selectedAmsIndex]?.spools.map(
+            spool => html`
+              <ha-bambulab-spool
+                .key="${spool}"
+                .entity_id="${spool}"
+                .tag_uid=${0}
+                .show_type=${true}
+                .spool_anim_reflection=${false}
+                .spool_anim_wiggle=${false}
+                .hideControls=${this.hideControls}
+              ></ha-bambulab-spool>
+            `
+          )}
+        </div>
+      `}
     </div>
     `
   }
@@ -1235,11 +1255,21 @@ export class A1ScreenCard extends LitElement {
       return html``;
     }
 
-    const spools = ams.spools;
     const active = show_active && ams.active;
-    const spoolWidth = 10;
-    const gap = 4;
-    const totalWidth = (spoolWidth * spools.length) + (gap * (spools.length - 1)) + 4;
+    // Rack AMS units are condensed into a back and a front row, as laid out on the unit
+    const rack = ams.rackLayout;
+    const rows: string[][] = rack
+      ? [
+          [...rack.back, ...(rack.dryBox?.spools ?? [])].map(s => s.entity_id),
+          rack.front.map(s => s.entity_id),
+        ]
+      : [ams.spools];
+    const spoolWidth = rack ? 8 : 10;
+    const spoolHeight = rack ? 7 : 16;
+    const rowStep = rack ? 9 : 0;
+    const gap = rack ? 2 : 4;
+    const columns = Math.max(...rows.map(r => r.length));
+    const totalWidth = (spoolWidth * columns) + (gap * (columns - 1)) + 4;
 
     const svgString = `
       <svg viewBox="0 0 ${totalWidth} 20" width="${totalWidth}" height="20">
@@ -1252,30 +1282,31 @@ export class A1ScreenCard extends LitElement {
             stroke-width="2"
             rx="1" ry="1"/>
         ` : ''}
-        ${spools.map((spool, i) => {
+        ${rows.map((spools, row) => spools.map((spool, i) => {
           const color = this._hass.states[spool].attributes.color;
           const isEmpty = this._hass.states[spool].attributes.empty;
-          const x = 2 + (i * (spoolWidth + gap));
+          const x = 2 + (i * (spoolWidth + gap)) + ((columns - spools.length) * (spoolWidth + gap)) / 2;
+          const y = 2 + (row * rowStep);
           return `
             <rect
-              x="${x}" y="2"
-              width="${spoolWidth}" height="16"
+              x="${x}" y="${y}"
+              width="${spoolWidth}" height="${spoolHeight}"
               fill="${color}"
               stroke="#808080"
               stroke-width="1"/>
             ${isEmpty ? `
               <line
-                x1="${x + 1}" y1="3"
-                x2="${x + spoolWidth - 1}" y2="18"
+                x1="${x + 1}" y1="${y + 1}"
+                x2="${x + spoolWidth - 1}" y2="${y + spoolHeight - 1}"
                 stroke="#808080"
                 stroke-width="1"/>
               <line
-                x1="${x + 1}" y1="18"
-                x2="${x + spoolWidth - 1}" y2="3"
+                x1="${x + 1}" y1="${y + spoolHeight - 1}"
+                x2="${x + spoolWidth - 1}" y2="${y + 1}"
                 stroke="#808080"
                 stroke-width="1"/>
             ` : ''}`;
-        }).join('')}
+        }).join('')).join('')}
       </svg>
     `;
 
@@ -1295,11 +1326,18 @@ export class A1ScreenCard extends LitElement {
       "tray_2",
       "tray_3",
       "tray_4",
+      "tray_5",           // AMS 3H and AMS 3P only, as are trays 6-9
+      "tray_6",
+      "tray_7",
+      "tray_8",
+      "tray_9",
       "external_spool",
     ];
 
     const amsList: string[] = helpers.getAttachedDeviceIds(this._hass, this._device_id);
     const externalSpools: AMS[] = [];
+    const builtList: AMS[] = [];
+    this.#amsIncomplete = false;
 
     amsList.forEach(ams_device_id => {
       var device = this._hass.devices[ams_device_id];
@@ -1324,15 +1362,28 @@ export class A1ScreenCard extends LitElement {
           });
         }
       } else {
-        if (entities["tray_1"]?.entity_id) spools.push(entities["tray_1"].entity_id);
-        if (entities["tray_2"]?.entity_id) spools.push(entities["tray_2"].entity_id);
-        if (entities["tray_3"]?.entity_id) spools.push(entities["tray_3"].entity_id);
-        if (entities["tray_4"]?.entity_id) spools.push(entities["tray_4"].entity_id);
+        const isRack = device.model in RACK_AMS_TRAYS;
+        const trayCount = isRack ? RACK_AMS_TRAYS[device.model] : 4;
+        const trays: { tray: number; spool: { entity_id: string } }[] = [];
+        for (let n = 1; n <= trayCount; n++) {
+          const entity_id = entities[`tray_${n}`]?.entity_id;
+          if (entity_id) {
+            spools.push(entity_id);
+            trays.push({ tray: n, spool: { entity_id } });
+          }
+        }
 
-        this._amsList.push({
+        const rackLayout = isRack
+          ? layoutRackAms(device.model, trays, findAmsZones(this._hass, ams_device_id))
+          : undefined;
+        // Tray attributes and zones are missing while the printer is unavailable
+        if (spools.length === 0 || (isRack && !rackLayout)) this.#amsIncomplete = true;
+
+        builtList.push({
           device_id: ams_device_id,
           active: active,
           spools: spools,
+          rackLayout,
         });
       }
     });
@@ -1341,7 +1392,7 @@ export class A1ScreenCard extends LitElement {
     externalSpools.sort((a, b) =>
       a.spools[0].localeCompare(b.spools[0])
     );
-    this._amsList.push(...externalSpools);
+    this._amsList = [...builtList, ...externalSpools];
 
     // Set selected AMS to the active one, or default to first if none are active
     const activeIndex = this._amsList.findIndex(ams => ams.active);

@@ -5,6 +5,7 @@ import { html, LitElement, nothing } from "lit";
 import styles from "./vector-ams-card.styles";
 import "../components/info-bar/info-bar";
 import "../../shared-components/nozzle-badge/nozzle-badge";
+import "../../shared-components/rack-ams/rack-ams";
 import { entitiesContext, hassContext, showInfoBarContext } from "../../../utils/context";
 import { consume } from "@lit/context";
 
@@ -40,70 +41,6 @@ export class VectorAmsCard extends LitElement {
     `;
   }
 
-  /* One dry box reading; nothing while its sensor has no value */
-  #renderDryBoxReading(entity: helpers.Entity | undefined, icon: string, label: string) {
-    const stateObj = entity ? this.hass?.states?.[entity.entity_id] : undefined;
-    if (!stateObj || ["unavailable", "unknown", ""].includes(stateObj.state)) return nothing;
-    const value = this.hass.formatEntityState(stateObj);
-    const open = () => helpers.showEntityMoreInfo(this, entity!);
-    return html`<span
-      class="dry-box-reading"
-      role="button"
-      tabindex="0"
-      title="${label}: ${value}"
-      aria-label="${label}: ${value}"
-      @click=${open}
-      @keydown=${(ev: KeyboardEvent) => {
-        if (ev.key === "Enter" || ev.key === " ") {
-          ev.preventDefault();
-          open();
-        }
-      }}
-    >
-      <ha-icon icon=${icon} aria-hidden="true"></ha-icon><span>${value}</span>
-    </span>`;
-  }
-
-  /* The AMS 3H's dry box, whose drying time left, temperature and humidity sit above its two
-     spools */
-  #renderDryBox(dryBox, spoolClass: string) {
-    const zone = dryBox.zone;
-    const drying = Number(this.hass?.states?.[zone.dryingTime?.entity_id]?.state) > 0;
-    return html`
-      <div class="dry-box ${drying ? "drying" : ""}" title="Dry box (zone ${zone.zone})">
-        <div class="dry-box-head">
-          ${drying
-            ? this.#renderDryBoxReading(zone.dryingTime, "mdi:heat-wave", "Drying time left")
-            : html`<span class="dry-box-name">Dry box</span>`}
-          <span class="dry-box-readings">
-            ${this.#renderDryBoxReading(zone.temperature, "mdi:thermometer", "Dry box temperature")}
-            ${this.#renderDryBoxReading(zone.humidity, "mdi:water", "Dry box humidity")}
-          </span>
-        </div>
-        <div class="dry-box-spools">
-          ${dryBox.spools.map((spool) => this.#renderSpool(spool, spoolClass))}
-        </div>
-      </div>
-    `;
-  }
-
-  /* AMS 3H: the back row of two spools beside the dry box, then the front row of five.
-     AMS 3P: three spools in back and four in front. */
-  #renderRackAms(layout) {
-    const spoolClass = `ha-bambulab-spool ${layout.dryBox ? "ams3h" : "ams3p"}`;
-    return html`
-      <div class="rack-ams-layout">
-        <div class="rack-ams-row back">
-          ${layout.back.map((spool) => this.#renderSpool(spool, spoolClass))}
-          ${layout.dryBox ? this.#renderDryBox(layout.dryBox, spoolClass) : nothing}
-        </div>
-        <div class="rack-ams-row front">
-          ${layout.front.map((spool) => this.#renderSpool(spool, spoolClass))}
-        </div>
-      </div>
-    `;
-  }
-
   /* Which nozzle this AMS feeds, on printers with two. The info bar shows it when it's on
      (unless this is the narrow AMS HT); otherwise it gets a row of its own above the spools,
      which shrink to make room. */
@@ -126,7 +63,15 @@ export class VectorAmsCard extends LitElement {
           <div class="v-wrapper">
             <info-bar></info-bar>
             ${this.#renderNozzleBadge()}
-            <div class="v-ams-container">${this.#renderRackAms(this._entities.rackAmsLayout)}</div>
+            <div class="v-ams-container">
+              <ha-bambulab-rack-ams
+                .layout=${this._entities.rackAmsLayout}
+                .customRemaining=${this.customRemaining}
+                .showType=${this.showType}
+                .spoolAnimReflection=${this.spoolAnimReflection}
+                .spoolAnimWiggle=${this.spoolAnimWiggle}
+              ></ha-bambulab-rack-ams>
+            </div>
           </div>
         </ha-card>
       `;

@@ -115,6 +115,10 @@ const READ_W = 312,
   READ_H = 96,
   TOOL_H = 92;
 
+export function thermometerIcon(x: number, y: number, size: number, color = "#e53935"): string {
+  return `<foreignObject x="${x}" y="${y}" width="${size}" height="${size}"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${size}px;height:${size}px"><ha-icon icon="mdi:thermometer" style="--mdc-icon-size:${size}px;color:${color}"></ha-icon></div></foreignObject>`;
+}
+
 export interface PhotoSlot {
   entity: string;
   number: number;
@@ -237,7 +241,9 @@ function reading(x: number, y: number, r: PhotoReading): string {
     `<g class="reading${r.dryer ? " dry" : ""}${r.drying ? " drying" : ""}">` +
     `<rect x="${x}" y="${y}" width="${READ_W}" height="${READ_H}" rx="14"/>` +
     text(x + 18, y + 26, title, 25, 'text-anchor="start" class="reading-title"') +
-    text(x + 18, y + 64, r.temperature, 34, 'text-anchor="start" class="reading-temp"') +
+    thermometerIcon(x + 18, y + 48, 32) +
+    text(x + 58, y + 64, r.temperature, 34, 'text-anchor="start" class="reading-temp"') +
+    `<g transform="translate(${x + READ_W - 110} ${y + 51}) scale(1.2)"><path d="M12 3.3c3.3 4.4 6.2 7.6 6.2 10.8a6.2 6.2 0 1 1-12.4 0C5.8 10.9 8.7 7.7 12 3.3Z" fill="#2196f3" stroke="#2196f3" stroke-width="1.5" stroke-linejoin="round"/></g>` +
     text(x + READ_W - 18, y + 64, r.humidity, 34, 'text-anchor="end" class="reading-hum"') +
     "</g>"
   );
