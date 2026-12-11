@@ -9,7 +9,7 @@ import { consume } from "@lit/context";
 import "~/cards/shared-components/confirmation-prompt/confirmation-prompt";
 import "~/cards/shared-components/skip-objects";
 import "~/cards/ams-card/vector-ams-card/vector-ams-card";
-import "~/cards/shared-components/rack-ams/rack-ams";
+import "~/cards/shared-components/vector-ams/vector-ams";
 import { findAmsZones, layoutRackAms, RackAmsLayout } from "~/cards/ams-card/zones";
 import { RACK_AMS_TRAYS } from "~/const";
 import "~/cards/shared-components/print-history-popup";
@@ -1219,13 +1219,13 @@ export class A1ScreenCard extends LitElement {
 
       ${this._amsList[this._selectedAmsIndex]?.rackLayout ? html`
         <div class="rack-container">
-          <ha-bambulab-rack-ams
+          <ha-bambulab-vector-ams
             .layout=${this._amsList[this._selectedAmsIndex].rackLayout}
             .showType=${false}
             .spoolAnimReflection=${false}
             .spoolAnimWiggle=${false}
             .hideControls=${this.hideControls}
-          ></ha-bambulab-rack-ams>
+          ></ha-bambulab-vector-ams>
         </div>
       ` : html`
         <div class="spool-container">

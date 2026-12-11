@@ -15,7 +15,7 @@ export default css`
 
   /* AMS 3H: back row with the dry box, then the front row (spools sized as five per row).
      AMS 3P: back row of three, then the front row of four. */
-  .rack-ams-layout {
+  .vector-ams-layout {
     width: 100%;
     /* Keep the full front row off the card's edges, as the four-spool layout does */
     box-sizing: border-box;
@@ -26,7 +26,7 @@ export default css`
     gap: 8px;
   }
 
-  .rack-ams-row {
+  .vector-ams-row {
     display: flex;
     justify-content: center;
     align-items: flex-end;

@@ -5,7 +5,7 @@ import { html, LitElement, nothing } from "lit";
 import styles from "./vector-ams-card.styles";
 import "../components/info-bar/info-bar";
 import "../../shared-components/nozzle-badge/nozzle-badge";
-import "../../shared-components/rack-ams/rack-ams";
+import "../../shared-components/vector-ams/vector-ams";
 import { entitiesContext, hassContext, showInfoBarContext } from "../../../utils/context";
 import { consume } from "@lit/context";
 
@@ -64,13 +64,13 @@ export class VectorAmsCard extends LitElement {
             <info-bar></info-bar>
             ${this.#renderNozzleBadge()}
             <div class="v-ams-container">
-              <ha-bambulab-rack-ams
+              <ha-bambulab-vector-ams
                 .layout=${this._entities.rackAmsLayout}
                 .customRemaining=${this.customRemaining}
                 .showType=${this.showType}
                 .spoolAnimReflection=${this.spoolAnimReflection}
                 .spoolAnimWiggle=${this.spoolAnimWiggle}
-              ></ha-bambulab-rack-ams>
+              ></ha-bambulab-vector-ams>
             </div>
           </div>
         </ha-card>

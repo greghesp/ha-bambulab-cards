@@ -5,13 +5,13 @@ import { html, LitElement, nothing } from "lit";
 import { consume } from "@lit/context";
 import { hassContext } from "../../../utils/context";
 import type { RackAmsLayout } from "../../ams-card/zones";
-import styles from "./rack-ams.styles";
+import styles from "./vector-ams.styles";
 import "../spool/spool";
 
 /* AMS 3H: the back row of two spools beside the dry box, then the front row of five.
    AMS 3P: three spools in back and four in front. */
-@customElement("ha-bambulab-rack-ams")
-export class RackAms extends LitElement {
+@customElement("ha-bambulab-vector-ams")
+export class VectorAms extends LitElement {
   @property({ attribute: false }) public layout!: RackAmsLayout<{ entity_id: string }>;
   @property() public showType;
   @property() public spoolAnimReflection;
@@ -94,12 +94,12 @@ export class RackAms extends LitElement {
     if (!this.layout) return nothing;
     const spoolClass = `ha-bambulab-spool ${this.layout.dryBox ? "ams3h" : "ams3p"}`;
     return html`
-      <div class="rack-ams-layout">
-        <div class="rack-ams-row back">
+      <div class="vector-ams-layout">
+        <div class="vector-ams-row back">
           ${this.layout.back.map((spool) => this.#renderSpool(spool, spoolClass))}
           ${this.layout.dryBox ? this.#renderDryBox(this.layout.dryBox, spoolClass) : nothing}
         </div>
-        <div class="rack-ams-row front">
+        <div class="vector-ams-row front">
           ${this.layout.front.map((spool) => this.#renderSpool(spool, spoolClass))}
         </div>
       </div>
