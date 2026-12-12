@@ -73,7 +73,6 @@ export class AmsGaugeCard extends AmsGraphicCard {
         }}
         .slotCount=${specialSlotCount}
         .gauge=${true}
-        @ams3h-filament=${(event: CustomEvent) => this._openFilamentPopup(event.detail.entityId)}
       ></bambu-lab-ams3h-graphic>`;
     }
 

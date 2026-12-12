@@ -20,6 +20,10 @@ export default css`
     width: min(100%, 164px, max(40px, calc(100cqh - 52px)));
   }
 
+  ams-popup {
+    display: block;
+  }
+
   .gauges {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));

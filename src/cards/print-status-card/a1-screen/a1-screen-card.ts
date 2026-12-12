@@ -1226,6 +1226,7 @@ export class A1ScreenCard extends LitElement {
               ._config=${{ ams: this._amsList[this._selectedAmsIndex].device_id, show_title: false, show_nozzle: false }}
               .slotCount=${AMS_3H_3P_TRAYS[this._hass.devices[this._amsList[this._selectedAmsIndex].device_id]?.model]}
               .gauge=${true}
+              .hideControls=${this.hideControls}
             ></bambu-lab-ams3h-graphic>
           ` : html`<ha-bambulab-vector-ams
             .layout=${this._amsList[this._selectedAmsIndex].ams3h3pLayout}
@@ -1251,7 +1252,6 @@ export class A1ScreenCard extends LitElement {
             .hass=${this._hass}
             .trays=${ams.spools}
             .showEmptyLabel=${true}
-            .popup=${true}
             .fit=${true}
             .hideControls=${this.hideControls}
           ></ha-bambulab-ams-gauges>

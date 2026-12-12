@@ -116,7 +116,8 @@ export default css`
     );
   }
 
-  .slotlabel {
+  .slotlabel,
+  .slothit {
     cursor: pointer;
   }
 

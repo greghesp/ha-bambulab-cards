@@ -117,6 +117,25 @@ function activeSvg(slots: Slot[], geo: VariantGeo): string {
   );
 }
 
+/* An invisible target over each spool, so the whole spool opens the filament popup like its label */
+function hitSvg(slots: Slot[], trayEntities: string[], geo: VariantGeo): string {
+  const f = (v: number) => Number(v.toFixed(2));
+  const [vbx, vby, vbw, vbh] = geo.vb;
+  // A lone spool (AMS HT): the whole picture is its target
+  if (slots.length === 1 && trayEntities[0]) {
+    return `<rect class="slothit" data-tray-entity="${esc(trayEntities[0])}" x="${vbx}" y="${vby}" width="${vbw}" height="${vbh}" fill="transparent"/>`;
+  }
+  let o = "";
+  slots.forEach((_, i) => {
+    const eid = trayEntities[i];
+    if (!eid || geo.centers[i] == null) return;
+    const x = geo.centers[i] + geo.vb[0] - geo.spW / 2;
+    const bottom = geo.clipY != null ? geo.clipY : geo.labelY;
+    o += `<rect class="slothit" data-tray-entity="${esc(eid)}" x="${f(x)}" y="${f(geo.spY)}" width="${f(geo.spW)}" height="${f(bottom - geo.spY)}" fill="transparent"/>`;
+  });
+  return o;
+}
+
 /* AMS HT panel: drawn from live sensors (the digits baked into the base image were erased) */
 function lcdSvg(geo: VariantGeo, hum: string, temp: string): string {
   const vx = geo.vb[0];
@@ -200,9 +219,13 @@ export function renderSvg(o: RenderOpts): string {
 
   /* (5) active-spool frame, filament labels + panel */
   svg += activeSvg(slots, geo);
+  // A lone spool's target covers the panel readings too, so it has to be drawn on top of them
+  const loneSpool = slots.length === 1;
+  if (!loneSpool) svg += hitSvg(slots, trayEntities, geo);
   if (o.showLabels)
     svg += labelsSvg(slots, trayEntities, geo, o.showEmptyLabel, o.emptyLabels, o.labelMode);
   if (geo.lcd) svg += lcdSvg(geo, o.hum, o.temp);
+  if (loneSpool) svg += hitSvg(slots, trayEntities, geo);
 
   svg += "</svg>";
   return svg;

@@ -18,21 +18,26 @@ export class AmsGauges extends LitElement {
   @property() public labelMode: "type" | "name" | "none" = "type";
   @property({ type: Boolean }) public showRemaining = true;
   @property({ type: Boolean }) public showEmptyLabel = false;
-  // Clicking a gauge opens the filament popup
-  @property({ type: Boolean }) public popup = false;
   @property({ type: Boolean }) public hideControls = false;
   // Size the gauges to the height available, rather than letting the card grow
   @property({ type: Boolean, reflect: true }) public fit = false;
 
   static styles = styles;
 
-  render() {
-    return html`<div class="gauges ${this.single ? "single" : ""}">
-      ${this.trays.map((entityId, index) => this.#renderGauge(entityId, index + 1))}
-    </div>`;
+  #popup(entityId: string, content: unknown) {
+    return html`<ams-popup .hass=${this.hass} .entity_id=${entityId} .hideControls=${this.hideControls}>${content}</ams-popup>`;
   }
 
-  #renderGauge(entityId: string, number: number) {
+  render() {
+    // With a single spool the whole visual opens the popup, not just the gauge
+    const wholeVisual = this.single && this.trays.length === 1 && !!this.trays[0];
+    const gauges = html`<div class="gauges ${this.single ? "single" : ""}">
+      ${this.trays.map((entityId, index) => this.#renderGauge(entityId, index + 1, !wholeVisual))}
+    </div>`;
+    return wholeVisual ? this.#popup(this.trays[0], gauges) : gauges;
+  }
+
+  #renderGauge(entityId: string, number: number, withPopup: boolean) {
     const slot = readSlot(this.hass, entityId);
     const amount = slot.empty
       ? 0
@@ -73,9 +78,7 @@ export class AmsGauges extends LitElement {
         : nothing}
     </button>`;
 
-    return this.popup && entityId
-      ? html`<ams-popup .entity_id=${entityId} .hideControls=${this.hideControls}>${gauge}</ams-popup>`
-      : gauge;
+    return withPopup && entityId ? this.#popup(entityId, gauge) : gauge;
   }
 }
 

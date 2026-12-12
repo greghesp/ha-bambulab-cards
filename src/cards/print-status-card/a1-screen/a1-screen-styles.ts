@@ -592,17 +592,17 @@ export default css`
     --ha-bambulab-spool-min-height: 81px;
   }
 
-  /* The gauge graphic keeps its aspect ratio, so it is sized by the height available */
+  /* The gauge graphic keeps its aspect ratio, so it is as wide as the height available allows */
   .ams3h3p-container.gauge {
     display: flex;
     justify-content: center;
+    align-items: center;
+    container-type: size;
   }
 
   .ams3h3p-container.gauge bambu-lab-ams3h-graphic {
-    align-self: stretch;
-    width: auto;
-    max-width: 100%;
-    aspect-ratio: 1096 / 590;
+    width: min(100%, calc(100cqh * 1096 / 580));
+    aspect-ratio: 1096 / 580;
   }
 
   .spool-container,

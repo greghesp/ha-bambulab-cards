@@ -4,13 +4,15 @@
  * This is an isolated Lit view; no reference runtime is loaded.
  */
 import { html, LitElement, nothing } from "lit";
-import { property } from "lit/decorators.js";
+import { property, state } from "lit/decorators.js";
+import { keyed } from "lit/directives/keyed.js";
 import { customElement } from "../../utils/custom-element";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { esc, trayIsEmpty } from "./geo";
 import * as helpers from "../../utils/helpers";
 import { findAmsZones, findDryBoxZone } from "../ams-card/zones";
 import { renderSpoolGauge } from "../shared-components/spool/spool-gauge";
+import "../shared-components/ams-popup/ams-popup";
 import {
   PHOTO_STYLES,
   PhotoReading,
@@ -194,6 +196,9 @@ export class Ams3hGraphic extends LitElement {
   @property({ attribute: false }) gauge = false;
   @property({ attribute: false }) _hass: any;
   @property({ attribute: false }) _config: any;
+  @property({ type: Boolean }) hideControls = false;
+  // The tray whose filament popup is open; the popup reads its tray when first rendered
+  @state() private _popupEntity = "";
   private _zoneResizeObserver?: ResizeObserver;
   connectedCallback() {
     super.connectedCallback();
@@ -246,7 +251,15 @@ export class Ams3hGraphic extends LitElement {
     const titledBody = body
       .replace("</style>", `${titleStyle}</style>`)
       .replace("<ha-card>", `<ha-card>${titleMarkup}`);
-    return html`${unsafeHTML(titledBody)}${this._config.show_nozzle !== false ? this._renderNozzleBadge() : nothing}`;
+    return html`${unsafeHTML(titledBody)}${this._config.show_nozzle !== false ? this._renderNozzleBadge() : nothing}${this._popupEntity
+      ? keyed(this._popupEntity, html`<ams-popup
+          id="filament-popup"
+          style="position:fixed;left:-200vw;width:1px;height:1px"
+          .hass=${this._hass}
+          .entity_id=${this._popupEntity}
+          .hideControls=${this.hideControls}
+        ></ams-popup>`)
+      : nothing}`;
   }
 
   /* Which nozzle this AMS feeds, on printers with two: top right, above the zone reading */
@@ -290,10 +303,17 @@ export class Ams3hGraphic extends LitElement {
       return;
     }
     event.preventDefault();
-    this.dispatchEvent(
-      new CustomEvent("ams3h-filament", { detail: { entityId }, bubbles: true, composed: true })
-    );
+    this._openPopup(entityId);
   };
+  private async _openPopup(entityId: string) {
+    this._popupEntity = entityId;
+    await this.updateComplete;
+    const popup = this.renderRoot.querySelector<any>("#filament-popup");
+    await popup?.updateComplete;
+    popup?.shadowRoot
+      ?.querySelector(".popup-action-container")
+      ?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+  }
   _deviceEntities(deviceId) {
     if (!deviceId || !this._hass || !this._hass.entities) return [];
     const out: string[] = [];
@@ -708,6 +728,8 @@ export class Ams3hGraphic extends LitElement {
       const center = el.getAttribute("data-center");
       if (center) {
         const box = el.getBBox();
+        // An unrendered element measures as empty; centring on that throws the reading off the card
+        if (!box.width) return;
         el.setAttribute(
           "transform",
           "translate(" + (Number(center) - (box.x + box.width / 2)) + " 0)"
