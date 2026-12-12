@@ -9,33 +9,6 @@ export default css`
     --spool-info-height: 36px;
   }
 
-  .ha-bambulab-spool {
-    width: calc(25% - 5px);
-    min-width: calc(25% - 5px);
-    max-width: calc(25% - 5px);
-    padding: 0px 2px;
-  }
-
-  .ha-bambulab-spool.ht {
-    width: calc(100% - 5px);
-    min-width: calc(100% - 5px);
-    max-width: calc(100% - 5px);
-    padding: 0px 2px;
-  }
-
-  /* Two rows of up to five spools (AMS 3H) */
-  .ha-bambulab-spool.two-rows {
-    width: calc(20% - 4px);
-    min-width: calc(20% - 4px);
-    max-width: calc(20% - 4px);
-  }
-
-  .v-spools-wrapper.two-rows {
-    flex-wrap: wrap;
-    align-content: stretch;
-    row-gap: 8px;
-  }
-
   .ha-bambulab-vector-ams-card {
     align-items: center;
     box-sizing: border-box;
@@ -68,14 +41,5 @@ export default css`
     width: 100%;
     box-sizing: border-box;
     padding: 0px;
-  }
-
-  .v-spools-wrapper {
-    display: flex;
-    flex-wrap: nowrap;
-    justify-content: center;
-    width: 100%;
-    gap: 5px;
-    box-sizing: border-box;
   }
 `;

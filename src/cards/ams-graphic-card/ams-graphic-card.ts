@@ -16,11 +16,9 @@ import {
   variantFromModel,
   ams3h3pSlotCount,
   amsDeviceModel,
-  trayIsEmpty,
-  TRANSLUCENT_COLOR,
 } from "./geo";
 import { renderSvg } from "./render";
-import { findTrayEntities } from "./trays";
+import { findTrayEntities, readSlot } from "./trays";
 import {
   connectedNozzleLabel,
   findConnectedNozzleEntity,
@@ -210,50 +208,7 @@ export class AmsGraphicCard extends LitElement {
   }
 
   protected _slot(entityId: string): Slot {
-    if (!entityId) {
-      return { empty: true, type: "", color: "#000000", remain: -1, name: "", active: false };
-    }
-    const st = this._hass && this._hass.states[entityId];
-    if (!st) {
-      return {
-        empty: true,
-        type: "",
-        color: "#000000",
-        remain: -1,
-        name: "",
-        active: false,
-        missing: true,
-      };
-    }
-    const a = st.attributes || {};
-    const cols = Array.isArray(a.cols)
-      ? a.cols.filter((value) => /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(value))
-      : [];
-    const rawColor = cols[0] || a.color || "";
-    const empty = trayIsEmpty(st) || ["unknown", "unavailable"].includes(st.state);
-    const color = empty
-      ? "#000000"
-      : /^#00000000$/i.test(rawColor)
-        ? TRANSLUCENT_COLOR
-        : /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(rawColor)
-          ? rawColor.slice(0, 7)
-          : "#888888";
-    const remainNum = a.remain == null ? -1 : Number(a.remain);
-    const label = empty
-      ? ""
-      : a.type && a.type !== "?"
-        ? String(a.type)
-        : a.name
-          ? String(a.name)
-          : "";
-    return {
-      empty,
-      color,
-      remain: Number.isNaN(remainNum) ? -1 : remainNum,
-      type: label || "?",
-      name: a.name || st.state || "",
-      active: !!(a.active || a.in_use),
-    };
+    return readSlot(this._hass, entityId);
   }
 
   /* ---------- rendering ---------- */
