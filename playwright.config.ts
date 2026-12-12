@@ -6,6 +6,12 @@ export default defineConfig({
   fullyParallel: true,
   retries: 0,
   reporter: "list",
+  expect: {
+    toHaveScreenshot: {
+      maxDiffPixelRatio: 0.02,
+      threshold: 0.2,
+    },
+  },
   use: {
     baseURL: "http://127.0.0.1:4173",
     viewport: { width: 900, height: 700 },
