@@ -4,6 +4,7 @@ import { html, LitElement } from "lit";
 import styles from "./vector-ams-card.styles";
 import "../components/info-bar/info-bar";
 import "../../shared-components/vector-ams/vector-ams";
+import "../../shared-components/ams-spools/ams-spools";
 import { entitiesContext } from "../../../utils/context";
 import { consume } from "@lit/context";
 
@@ -60,38 +61,25 @@ export class VectorAmsCard extends LitElement {
     }
 
     const spoolCount = this._entities?.spools?.length ?? 4;
-    // More than four spools (the AMS 3H's nine) are laid out in two rows
-    const twoRows = spoolCount > 4;
     const isHt = spoolCount === 1;
     // The AMS HT's card has no room for the drying time in the info bar, so its spool shows it
     const dryingEntity = isHt ? this._entities?.dryingTime?.entity_id : undefined;
-    const classType = isHt ? "ha-bambulab-spool ht"
-      : twoRows ? "ha-bambulab-spool two-rows"
-      : "ha-bambulab-spool";
 
     return html`
       <ha-card class="ha-bambulab-vector-ams-card">
         <div class="v-wrapper">
           <info-bar class=${spoolCount === 4 ? "four-spool" : ""}></info-bar>
           <div class="v-ams-container">
-            <div class="v-spools-wrapper ${twoRows ? "two-rows" : ""}">
-              ${this._entities?.spools?.map(
-                (spool: { entity_id: string }) => html`
-                  <ha-bambulab-spool
-                    class="${classType}"
-                    .key="${spool.entity_id}"
-                    .entity_id="${spool.entity_id}"
-                    .remaining_entity=${this.customRemaining?.[spool.entity_id]}
-                    .drying_entity=${dryingEntity}
-                    .show_type=${this.showType}
-                    .type_display_mode=${this.filamentLabel}
-                    .spool_anim_reflection=${this.spoolAnimReflection}
-                    .spool_anim_wiggle=${this.spoolAnimWiggle}
-                    .show_remaining=${this.showRemaining}
-                  ></ha-bambulab-spool>
-                `
-              )}
-            </div>
+            <ha-bambulab-ams-spools
+              .spools=${this._entities?.spools?.map((spool: { entity_id: string }) => spool.entity_id) ?? []}
+              .customRemaining=${this.customRemaining}
+              .dryingEntity=${dryingEntity}
+              .showType=${this.showType}
+              .filamentLabel=${this.filamentLabel}
+              .spoolAnimReflection=${this.spoolAnimReflection}
+              .spoolAnimWiggle=${this.spoolAnimWiggle}
+              .showRemaining=${this.showRemaining}
+            ></ha-bambulab-ams-spools>
           </div>
         </div>
       </ha-card>

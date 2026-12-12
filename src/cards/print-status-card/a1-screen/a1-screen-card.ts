@@ -10,6 +10,9 @@ import "~/cards/shared-components/confirmation-prompt/confirmation-prompt";
 import "~/cards/shared-components/skip-objects";
 import "~/cards/ams-card/vector-ams-card/vector-ams-card";
 import "~/cards/shared-components/vector-ams/vector-ams";
+import "~/cards/shared-components/ams-spools/ams-spools";
+import "~/cards/shared-components/ams-gauge/ams-gauge";
+import "~/cards/ams-graphic-card/ams3h-graphic";
 import { findAmsZones, layoutAms3h3p, Ams3h3pLayout } from "~/cards/ams-card/zones";
 import { AMS_3H_3P_TRAYS } from "~/const";
 import "~/cards/shared-components/print-history-popup";
@@ -60,8 +63,7 @@ export class A1ScreenCard extends LitElement {
   @property({ type: Boolean }) public showCameraFeed = false;
   @property({ type: Boolean }) public coverProgress = false;
   @property({ type: Boolean }) public hideControls = false;
-  @property({ type: Boolean }) public showEndTime = false;
-  @property({ type: Boolean }) public showPercentage = false;
+  @property() public amsStyle: "spool" | "gauge" = "spool";
   @property() public showCoverPosition: "left" | "right" = "left";
   @property() public showCameraPosition: "left" | "right" = "right";
   @state() private processedImage: string | null = null;
@@ -473,12 +475,11 @@ export class A1ScreenCard extends LitElement {
     return "var(--accent-color)";
   }
 
-  // Print progress for the status text, or "" when the option is off or nothing is printing.
+  // Print progress for the status text, or "" when nothing is printing.
   #getPercentageText(): string {
     const stateOf = (key: string) => this._hass.states[this._deviceEntities?.[key]?.entity_id]?.state;
     const progress = parseFloat(stateOf("print_progress"));
     if (
-      !this.showPercentage ||
       isNaN(progress) ||
       !["running", "pause", "paused", "pausing"].includes(stateOf("print_status"))
     ) {
@@ -529,7 +530,7 @@ export class A1ScreenCard extends LitElement {
       return nothing;
     } else {
       const remaining = `-${helpers.getFormattedTime(this._hass, this._deviceEntities['remaining_time'].entity_id)}`;
-      const endTime = this.showEndTime ? helpers.getFormattedEndTime(this._hass, this._deviceEntities) : "";
+      const endTime = helpers.getFormattedEndTime(this._hass, this._deviceEntities);
       return endTime ? `${remaining} (${endTime})` : remaining;
     }
   }
@@ -1218,34 +1219,58 @@ export class A1ScreenCard extends LitElement {
       </div>
 
       ${this._amsList[this._selectedAmsIndex]?.ams3h3pLayout ? html`
-        <div class="ams3h3p-container">
-          <ha-bambulab-vector-ams
+        <div class="ams3h3p-container ${this.amsStyle === "gauge" ? "gauge" : ""}">
+          ${this.amsStyle === "gauge" ? html`
+            <bambu-lab-ams3h-graphic
+              ._hass=${this._hass}
+              ._config=${{ ams: this._amsList[this._selectedAmsIndex].device_id, show_title: false, show_nozzle: false }}
+              .slotCount=${AMS_3H_3P_TRAYS[this._hass.devices[this._amsList[this._selectedAmsIndex].device_id]?.model]}
+              .gauge=${true}
+            ></bambu-lab-ams3h-graphic>
+          ` : html`<ha-bambulab-vector-ams
             .layout=${this._amsList[this._selectedAmsIndex].ams3h3pLayout}
             .showType=${false}
             .spoolAnimReflection=${false}
             .spoolAnimWiggle=${false}
             .hideControls=${this.hideControls}
-          ></ha-bambulab-vector-ams>
+          ></ha-bambulab-vector-ams>`}
         </div>
-      ` : html`
-        <div class="spool-container">
-          ${this._amsList[this._selectedAmsIndex]?.spools.map(
-            spool => html`
-              <ha-bambulab-spool
-                .key="${spool}"
-                .entity_id="${spool}"
-                .tag_uid=${0}
-                .show_type=${true}
-                .spool_anim_reflection=${false}
-                .spool_anim_wiggle=${false}
-                .hideControls=${this.hideControls}
-              ></ha-bambulab-spool>
-            `
-          )}
-        </div>
-      `}
+      ` : this.#renderAmsSpools()}
     </div>
     `
+  }
+
+  #renderAmsSpools() {
+    const ams = this._amsList[this._selectedAmsIndex];
+    if (!ams) return nothing;
+
+    if (this.amsStyle === "gauge") {
+      return html`
+        <div class="gauge-container">
+          <ha-bambulab-ams-gauges
+            .hass=${this._hass}
+            .trays=${ams.spools}
+            .showEmptyLabel=${true}
+            .popup=${true}
+            .fit=${true}
+            .hideControls=${this.hideControls}
+          ></ha-bambulab-ams-gauges>
+        </div>
+      `;
+    }
+
+    return html`
+      <div class="spool-container">
+        <ha-bambulab-ams-spools
+          .spools=${ams.spools}
+          .showType=${true}
+          .fullWidthSingle=${false}
+          .spoolAnimReflection=${false}
+          .spoolAnimWiggle=${false}
+          .hideControls=${this.hideControls}
+        ></ha-bambulab-ams-spools>
+      </div>
+    `;
   }
 
   #renderAMSSvg(amsIndex: number, show_active: boolean = true) {

@@ -592,26 +592,31 @@ export default css`
     --ha-bambulab-spool-min-height: 81px;
   }
 
-  .spool-container {
+  /* The gauge graphic keeps its aspect ratio, so it is sized by the height available */
+  .ams3h3p-container.gauge {
     display: flex;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    justify-content: flex-start;
+    justify-content: center;
+  }
+
+  .ams3h3p-container.gauge bambu-lab-ams3h-graphic {
+    align-self: stretch;
+    width: auto;
+    max-width: 100%;
+    aspect-ratio: 1096 / 590;
+  }
+
+  .spool-container,
+  .gauge-container {
+    display: flex;
     margin-top: 4px;
     width: 100%;
     flex: 1;
+    min-height: 0;
   }
 
-  .spool-container ha-bambulab-spool {
-    width: 25%;
-    min-width: 25%;
-    max-width: 25%;
-    padding-right: 8px;
-    height: 100%;
-  }
-
-  .spool-container ha-bambulab-spool:last-child {
-    padding-right: 0;
+  .gauge-container {
+    position: relative;
+    overflow: hidden;
   }
 
   .controls-page-container {

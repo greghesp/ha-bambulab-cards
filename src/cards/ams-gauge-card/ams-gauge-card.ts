@@ -1,10 +1,8 @@
 import { css, html, nothing, TemplateResult } from "lit";
 import { customElement } from "../../utils/custom-element";
 import { registerCustomCard } from "../../utils/custom-cards";
-import { getEmptyTrayLabel } from "../../utils/helpers";
 import { resolveInfoOptions } from "../../utils/info-options";
-import { unsafeSVG } from "lit/directives/unsafe-svg.js";
-import { renderSpoolGauge } from "../shared-components/spool/spool-gauge";
+import "../shared-components/ams-gauge/ams-gauge";
 import { ams3h3pSlotCount } from "../ams-graphic-card/geo";
 import graphicStyles from "../ams-graphic-card/card.styles";
 import { AmsGraphicCard } from "../ams-graphic-card/ams-graphic-card";
@@ -92,54 +90,15 @@ export class AmsGaugeCard extends AmsGraphicCard {
     const trayEntities = Array.from({ length: trayCount }, (_, index) => resolved.trays[index] || "");
     return html`<ha-card>
       ${this._head(resolved)}
-      <div class="gauges ${resolved.variantKey === "ht" ? "single" : ""}">
-        ${trayEntities.map((entityId, index) => this.#renderGauge(entityId, index + 1))}
-      </div>
+      <ha-bambulab-ams-gauges
+        .hass=${this._hass}
+        .trays=${trayEntities}
+        .single=${resolved.variantKey === "ht"}
+        .labelMode=${this._config.show_labels === false ? "none" : this._config.label_mode || "type"}
+        .showRemaining=${this._config.show_remaining !== false}
+        .showEmptyLabel=${!!this._config.show_empty_label}
+      ></ha-bambulab-ams-gauges>
     </ha-card>`;
-  }
-
-  #renderGauge(entityId: string, number: number) {
-    const slot = this._slot(entityId);
-    const amount = slot.empty
-      ? 0
-      : slot.remain < 0
-        ? 95
-        : 20 + (Math.max(0, Math.min(100, slot.remain)) / 100) * 75;
-    const labelMode =
-      this._config.show_labels === false ? "none" : this._config.label_mode || "type";
-    const label = slot.empty
-      ? getEmptyTrayLabel(this._hass, entityId)
-      : labelMode === "name"
-        ? slot.name || slot.type
-        : slot.type;
-    const percent = slot.empty ? (slot.missing ? "—" : "/") : slot.remain < 0 ? "?" : `${Math.round(slot.remain)}%`;
-
-    return html`<button
-      class="gauge ${slot.active ? "active" : ""}"
-      type="button"
-      data-tray-entity=${entityId || nothing}
-      aria-label=${`Tray ${number}: ${label || percent}`}
-      ?disabled=${!entityId}
-    >
-      <span class="gauge-visual">
-        <svg viewBox="0 0 120 120" aria-hidden="true">
-          ${unsafeSVG(
-            `<g transform="translate(60 60)">${renderSpoolGauge({
-              colors: [slot.color],
-              amount,
-              empty: slot.empty,
-              offline: slot.missing,
-              percentage: this._config.show_remaining === false ? "" : percent,
-              percentageY: 38,
-              active: slot.active,
-            })}</g>`
-          )}
-        </svg>
-      </span>
-      ${labelMode !== "none" && (!slot.empty || this._config.show_empty_label)
-        ? html`<span class="gauge-label">${label}</span>`
-        : nothing}
-    </button>`;
   }
 }
 

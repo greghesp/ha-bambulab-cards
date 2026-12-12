@@ -353,8 +353,7 @@ export class PrintStatusCard extends EntityProvider {
   private _show_camera_feed: boolean = false
   private _cover_progress: boolean = false
   private _hide_controls: boolean = false
-  private _show_end_time: boolean = false
-  private _show_percentage: boolean = false
+  private _ams_style: "spool" | "gauge" = "spool";
   private _cover_position: "left" | "right" = "left"
   private _camera_position: "left" | "right" = "right"
 
@@ -452,8 +451,7 @@ export class PrintStatusCard extends EntityProvider {
     this._show_camera_feed = !!config.show_camera_feed;
     this._cover_progress = !!config.cover_progress;
     this._hide_controls = !!config.hide_controls;
-    this._show_end_time = !!config.show_end_time;
-    this._show_percentage = !!config.show_percentage;
+    this._ams_style = config.ams_style === "gauge" ? "gauge" : "spool";
     this._cover_position = (config.cover_position === "right" ? "right" : "left");
     this._camera_position = (config.camera_position === "left" ? "left" : "right");
     this._device_id = config.printer;
@@ -542,8 +540,7 @@ export class PrintStatusCard extends EntityProvider {
           .coverProgress=${this._cover_progress}
           .showVideoFeed=${this._default_to_camera}
           .hideControls=${this._hide_controls}
-          .showEndTime=${this._show_end_time}
-          .showPercentage=${this._show_percentage}
+          .amsStyle=${this._ams_style}
           _device_id=${this._device_id}
           @video-toggled=${this._onVideoToggled}
         ></a1-screen-card>
@@ -557,8 +554,6 @@ export class PrintStatusCard extends EntityProvider {
           .showPrinterName=${this._show_printer_name}
           .showCover=${this._show_cover}
           .showCameraFeed=${this._show_camera_feed}
-          .showEndTime=${this._show_end_time}
-          .showPercentage=${this._show_percentage}
           .showCoverPosition=${this._cover_position}
           .showCameraPosition=${this._camera_position}
           _device_id=${this._device_id}
@@ -781,9 +776,7 @@ export class PrintStatusCard extends EntityProvider {
           </div>`;
 
         case "end_time":
-          const endTime = this._show_end_time
-            ? helpers.getFormattedEndTime(this._hass, this._deviceEntities)
-            : "";
+          const endTime = helpers.getFormattedEndTime(this._hass, this._deviceEntities);
           if (!endTime) {
             return html``;
           }
