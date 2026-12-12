@@ -38,6 +38,7 @@ export default css`
 
   .ha-bambulab-vector-ams-card {
     align-items: center;
+    box-sizing: border-box;
     height: 100%;
     display: flex;
     flex-direction: column;

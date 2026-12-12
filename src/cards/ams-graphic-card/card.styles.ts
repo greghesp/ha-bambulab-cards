@@ -60,6 +60,13 @@ export default css`
     white-space: nowrap;
   }
 
+  .info .chip .val {
+    display: inline-flex;
+    min-height: 19px;
+    align-items: center;
+    line-height: 19px;
+  }
+
   .info .ic {
     display: block;
   }
@@ -71,6 +78,11 @@ export default css`
     width: 100%;
     flex: 1 1 auto;
     min-height: 0;
+  }
+
+  .art.ht {
+    width: 125%;
+    margin-left: -12.5%;
   }
 
   .notice {

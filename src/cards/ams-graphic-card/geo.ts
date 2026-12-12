@@ -181,7 +181,7 @@ export function variantFromModel(model: string): string {
   return "ams2pro";
 }
 
-export const rackSlotCount = (variant: string): number =>
+export const ams3h3pSlotCount = (variant: string): number =>
   variant === "ams3p" ? 7 : variant === "ams3h" ? 9 : 0;
 
 export function isBlankColor(c: any): boolean {

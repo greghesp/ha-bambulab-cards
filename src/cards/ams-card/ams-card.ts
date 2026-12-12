@@ -5,29 +5,25 @@ import { html, LitElement, nothing } from "lit";
 import { provide } from "@lit/context";
 
 import { registerCustomCard } from "../../utils/custom-cards";
-import { INTEGRATION_DOMAIN, MANUFACTURER, AMS_MODELS, RACK_AMS_TRAYS } from "../../const";
+import { INTEGRATION_DOMAIN, MANUFACTURER, AMS_MODELS, AMS_3H_3P_TRAYS } from "../../const";
 import { AMS_CARD_EDITOR_NAME, AMS_CARD_NAME } from "./const";
 import styles from "./card.styles";
 import "./vector-ams-card/vector-ams-card";
-import "./graphic-ams-card/graphic-ams-card";
-import { AmsZone, findAmsZones, layoutRackAms } from "./zones";
+import { AmsZone, findAmsZones, layoutAms3h3p } from "./zones";
 import { findConnectedNozzleEntity } from "../shared-components/nozzle-badge/nozzle-badge";
-import { entitiesContext, hassContext, showInfoBarContext, nodeRedContext } from "../../utils/context";
+import { entitiesContext, hassContext, showInfoBarContext } from "../../utils/context";
 
 registerCustomCard({
   type: AMS_CARD_NAME,
-  name: "Bambu Lab AMS Card",
+  name: "Bambu Lab AMS Spool Card",
   description: "Card for AMS entity",
 });
 
 const ENTITYLIST: string[] = [
   "ams_temp",
-  "temp",             // Node-RED only
   "custom_humidity",
   "humidity",         // Percentage; not every printer firmware reports it
   "humidity_index",
-  "humidity_level",   // Node-RED only
-  "tray_0",           // Node-RED only
   "tray_1",
   "tray_2",
   "tray_3",
@@ -50,8 +46,8 @@ export class AMS_CARD extends LitElement {
   @state() private _subtitle;
   @state() private _deviceId: any;
   @state() private _states;
-  @state() private _style;
   @state() private _showType;
+  @state() private _filamentLabel: "name" | "type" = "name";
   @state() private _spoolAnimReflection;
   @state() private _spoolAnimWiggle;
   private _entityList: { [key: string]: helpers.Entity } = {};
@@ -72,9 +68,6 @@ export class AMS_CARD extends LitElement {
   @state()
   private _showInfoBar: { [key: string]: any } = {};
 
-  @provide({ context: nodeRedContext })
-  private _nodeRed: boolean = false;
-
   private _showHumidityPercentage = true;
   private _customHumidity;
   private _customTemperature;
@@ -86,16 +79,47 @@ export class AMS_CARD extends LitElement {
     return this._hass?.devices?.[this._deviceId];
   }
 
+  private _pickMockAmsDevice(hass): string | undefined {
+    let selectedId: string | undefined;
+    let selectedTrayCount = -1;
+    const enabledEntities: { [entityId: string]: any } = {};
+    for (const [entityId, entity] of Object.entries<any>(hass.entities || {})) {
+      if (!entity.disabled_by) enabledEntities[entityId] = entity;
+    }
+    const enabledHass = { ...hass, entities: enabledEntities };
+
+    for (const [deviceId, device] of Object.entries<any>(hass.devices || {})) {
+      if (
+        device.disabled_by ||
+        device.manufacturer !== MANUFACTURER ||
+        !AMS_MODELS.includes(device.model)
+      ) {
+        continue;
+      }
+
+      const entities = helpers.getBambuDeviceEntities(enabledHass, deviceId, ENTITYLIST);
+      const trayCount = TRAY_NUMBERS.filter((number) => entities[`tray_${number}`]?.entity_id).length;
+      if (trayCount > selectedTrayCount) {
+        selectedId = deviceId;
+        selectedTrayCount = trayCount;
+      }
+    }
+
+    return selectedId;
+  }
+
   /* The AMS 3H or AMS 3P, which are laid out like the unit */
-  private _isRackAms(): boolean {
-    return this._device()?.model in RACK_AMS_TRAYS;
+  private _isAms3h3p(): boolean {
+    return this._device()?.model in AMS_3H_3P_TRAYS;
   }
 
   public getLayoutOptions() {
     // The AMS 3H and AMS 3P show their spools in two rows (taller with the filament names under
-    // them), plus the AMS 3H's dry box readings, and have no graphic style
-    var rows = this._isRackAms() ? (this._showType ? 7 : 5) : (this._style === "graphic") ? 4 : 3;
-    if (this._showInfoBar.active) {
+    // them), plus the AMS 3H's dry box readings.
+    const isAms3h3p = this._isAms3h3p();
+    const hasTitle = typeof this._showInfoBar.title === "string" && !!this._showInfoBar.title.trim();
+    var rows = isAms3h3p ? (this._showType ? 5 : 4) : 3;
+    if (isAms3h3p ? hasTitle : this._showInfoBar.active) {
       rows++;
     }
 
@@ -117,14 +141,13 @@ export class AMS_CARD extends LitElement {
       throw new Error("You need to select an AMS");
     }
 
-    this._showInfoBar["title"] = config.subtitle === "" ? nothing : config.subtitle;
-    this._showInfoBar["active"] = config.show_info_bar ? true : false;
-
     this._deviceId = config.ams;
-    this._style = config.style;
+    this._showInfoBar["title"] = config.subtitle === "" ? nothing : config.subtitle;
+    this._showInfoBar["active"] = config.show_info_bar !== false;
     this._showType = config.show_type ? true : false;
+    this._filamentLabel = config.filament_label === "type" ? "type" : "name";
     this._spoolAnimReflection = (config.spool_anim_reflection == undefined) ? true : config.spool_anim_reflection;
-    this._spoolAnimWiggle = (config.spool_anim_wiggle == undefined) ? true : config.spool_anim_wiggle;
+    this._spoolAnimWiggle = config.spool_anim_wiggle == undefined ? false : config.spool_anim_wiggle;
     this._showHumidityPercentage = (config.show_humidity_percentage == undefined) ? true : config.show_humidity_percentage;
     this._customHumidity = config.custom_humidity === "" ? nothing : config.custom_humidity;
     this._customTemperature =
@@ -144,16 +167,8 @@ export class AMS_CARD extends LitElement {
     this._hass = hass;
     this._states = hass.states;
 
-    if (this._deviceId == "MOCK") {
-      Object.keys(this._hass.devices).forEach((key) => {
-        const device = this._hass.devices[key];
-        if (device.manufacturer == MANUFACTURER) {
-          if (AMS_MODELS.includes(device.model)) {
-            this._style = "graphic";
-            this._deviceId = key;
-          }
-        }
-      });
+    if (this._deviceId === "MOCK") {
+      this._deviceId = this._pickMockAmsDevice(hass) || "MOCK";
     }
 
     // The configured AMS may not exist (yet), e.g. after it was disconnected from the printer.
@@ -163,22 +178,10 @@ export class AMS_CARD extends LitElement {
       this._builtForDeviceId = undefined;
       return;
     }
-
     if (this._builtForDeviceId !== this._deviceId) {
       this._builtForDeviceId = this._deviceId;
       this._zonesKey = undefined;
       this._entityList = helpers.getBambuDeviceEntities(hass, this._deviceId, ENTITYLIST);
-      if (this._entityList["tray_0"]) {
-        // This is a Node-RED integration so adjust the entity list to match.
-        this._nodeRed = true;
-        this._entityList["tray_4"] = this._entityList["tray_3"];
-        this._entityList["tray_3"] = this._entityList["tray_2"];
-        this._entityList["tray_2"] = this._entityList["tray_1"];
-        this._entityList["tray_1"] = this._entityList["tray_0"];
-        this._entityList["humidity_index"] = this._entityList["humidity_level"];
-        this._entityList["ams_temp"] = this._entityList["temp"];
-      }
-
       // The AMS Lite has no humidity or temperature sensor, so any reading reported for it is not
       // real. Leave them out; a custom sensor set in the card config is still shown.
       const model = this._hass.devices[this._deviceId].model.toUpperCase();
@@ -215,15 +218,15 @@ export class AMS_CARD extends LitElement {
         temperature: this._entityList["ams_temp"],
         spools: this._trays.map((t) => t.spool),
         zones: [],
-        dryingTime: this._isRackAms() ? undefined : this._entityList["remaining_drying_time"],
+        dryingTime: this._isAms3h3p() ? undefined : this._entityList["remaining_drying_time"],
         type: device.model?.toUpperCase() ?? "",
         // Which nozzle this AMS feeds, on printers with two
         nozzle: findConnectedNozzleEntity(hass, this._deviceId),
       };
     }
 
-    if (this._isRackAms()) {
-      this.#updateRackAmsZones(hass);
+    if (this._isAms3h3p()) {
+      this.#updateAms3h3pZones(hass);
     }
   }
 
@@ -231,17 +234,17 @@ export class AMS_CARD extends LitElement {
      (the smaller zone) is drawn with its spools. The zones' trays come from the printer and can
      change, or be missing while it's offline, so they're re-read on every update and the layout
      is rebuilt only when they change. */
-  #updateRackAmsZones(hass) {
+  #updateAms3h3pZones(hass) {
     const zones = findAmsZones(hass, this._deviceId);
     const key = JSON.stringify(zones.map((z) => [z.zone, z.slots, z.humidity?.entity_id, z.temperature?.entity_id, z.dryingTime?.entity_id]));
     if (key === this._zonesKey) return;
     this._zonesKey = key;
-    this._entities = { ...this._entities, zones, rackAmsLayout: this.#rackAmsLayout(zones) };
+    this._entities = { ...this._entities, zones, ams3h3pLayout: this.#ams3h3pLayout(zones) };
   }
 
   /* The back row, the AMS 3H's dry box and the front row, laid out like the unit */
-  #rackAmsLayout(zones: AmsZone[]) {
-    return layoutRackAms(this._device()?.model, this._trays, zones);
+  #ams3h3pLayout(zones: AmsZone[]) {
+    return layoutAms3h3p(this._device()?.model, this._trays, zones);
   }
 
   render() {
@@ -253,26 +256,23 @@ export class AMS_CARD extends LitElement {
       `;
     }
 
-    if (this._style == "graphic" && !this._isRackAms()) {
-      return html` <graphic-ams-card /> `;
-    } else {
-      // Custom remaining sensors are configured per tray; key them by the tray's entity.
-      const customRemaining = {};
-      TRAY_NUMBERS.forEach((n) => {
-        const tray = this._entityList[`tray_${n}`]?.entity_id;
-        if (tray && this._customRemaining[n - 1]) {
-          customRemaining[tray] = this._customRemaining[n - 1];
-        }
-      });
-      return html`
-        <vector-ams-card
-          .customRemaining=${customRemaining}
-          .showType=${this._showType}
-          .spoolAnimReflection=${this._spoolAnimReflection}
-          .spoolAnimWiggle=${this._spoolAnimWiggle}
-        />
-      `;
-    }
+    // Custom remaining sensors are configured per tray; key them by the tray's entity.
+    const customRemaining = {};
+    TRAY_NUMBERS.forEach((n) => {
+      const tray = this._entityList[`tray_${n}`]?.entity_id;
+      if (tray && this._customRemaining[n - 1]) {
+        customRemaining[tray] = this._customRemaining[n - 1];
+      }
+    });
+    return html`
+      <vector-ams-card
+        .customRemaining=${customRemaining}
+        .showType=${this._showType}
+        .filamentLabel=${this._filamentLabel}
+        .spoolAnimReflection=${this._spoolAnimReflection}
+        .spoolAnimWiggle=${this._spoolAnimWiggle}
+      />
+    `;
   }
 
   public static async getConfigElement() {
@@ -285,7 +285,6 @@ export class AMS_CARD extends LitElement {
       entity: "",
       header: "",
       subtitle: "",
-      style: "vector",
       ams: "MOCK",
     };
   }

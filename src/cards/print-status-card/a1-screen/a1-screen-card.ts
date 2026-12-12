@@ -10,8 +10,8 @@ import "~/cards/shared-components/confirmation-prompt/confirmation-prompt";
 import "~/cards/shared-components/skip-objects";
 import "~/cards/ams-card/vector-ams-card/vector-ams-card";
 import "~/cards/shared-components/vector-ams/vector-ams";
-import { findAmsZones, layoutRackAms, RackAmsLayout } from "~/cards/ams-card/zones";
-import { RACK_AMS_TRAYS } from "~/const";
+import { findAmsZones, layoutAms3h3p, Ams3h3pLayout } from "~/cards/ams-card/zones";
+import { AMS_3H_3P_TRAYS } from "~/const";
 import "~/cards/shared-components/print-history-popup";
 import { isMoveAxisWarningConfirmed, setMoveAxisWarningConfirmed } from "./move-axis-warning";
 
@@ -45,7 +45,7 @@ interface AMS {
   active: boolean;
   spools: string[];
   // The AMS 3H and AMS 3P are laid out like the unit, in a back and a front row
-  rackLayout?: RackAmsLayout<{ entity_id: string }>;
+  ams3h3pLayout?: Ams3h3pLayout<{ entity_id: string }>;
 }
 
 const processedCoverImages = new Map<string, { source: string; image: string }>();
@@ -1217,10 +1217,10 @@ export class A1ScreenCard extends LitElement {
         </div>
       </div>
 
-      ${this._amsList[this._selectedAmsIndex]?.rackLayout ? html`
-        <div class="rack-container">
+      ${this._amsList[this._selectedAmsIndex]?.ams3h3pLayout ? html`
+        <div class="ams3h3p-container">
           <ha-bambulab-vector-ams
-            .layout=${this._amsList[this._selectedAmsIndex].rackLayout}
+            .layout=${this._amsList[this._selectedAmsIndex].ams3h3pLayout}
             .showType=${false}
             .spoolAnimReflection=${false}
             .spoolAnimWiggle=${false}
@@ -1256,18 +1256,18 @@ export class A1ScreenCard extends LitElement {
     }
 
     const active = show_active && ams.active;
-    // Rack AMS units are condensed into a back and a front row, as laid out on the unit
-    const rack = ams.rackLayout;
-    const rows: string[][] = rack
+    // AMS 3H/3P units are condensed into back and front rows, as laid out on the unit
+    const ams3h3p = ams.ams3h3pLayout;
+    const rows: string[][] = ams3h3p
       ? [
-          [...rack.back, ...(rack.dryBox?.spools ?? [])].map(s => s.entity_id),
-          rack.front.map(s => s.entity_id),
+          [...ams3h3p.back, ...(ams3h3p.dryBox?.spools ?? [])].map(s => s.entity_id),
+          ams3h3p.front.map(s => s.entity_id),
         ]
       : [ams.spools];
-    const spoolWidth = rack ? 8 : 10;
-    const spoolHeight = rack ? 7 : 16;
-    const rowStep = rack ? 9 : 0;
-    const gap = rack ? 2 : 4;
+    const spoolWidth = ams3h3p ? 8 : 10;
+    const spoolHeight = ams3h3p ? 7 : 16;
+    const rowStep = ams3h3p ? 9 : 0;
+    const gap = ams3h3p ? 2 : 4;
     const columns = Math.max(...rows.map(r => r.length));
     const totalWidth = (spoolWidth * columns) + (gap * (columns - 1)) + 4;
 
@@ -1317,11 +1317,8 @@ export class A1ScreenCard extends LitElement {
     const ENTITYLIST: string[] = [
       "active_ams",
       "ams_temp",
-      "temp",             // Node-RED only
       "custom_humidity",
       "humidity_index",
-      "humidity_level",   // Node-RED only
-      "tray_0",           // Node-RED only
       "tray_1",
       "tray_2",
       "tray_3",
@@ -1344,7 +1341,7 @@ export class A1ScreenCard extends LitElement {
       var entities = helpers.getBambuDeviceEntities(this._hass, ams_device_id, ENTITYLIST);
       var spools: string[] = [];
 
-      // Not every attached device is an AMS or external spool (e.g. the H2C's hotend rack),
+      // Not every attached device is an AMS or external spool (e.g. the H2C's multi-tool unit),
       // so skip anything without an active_ams entity instead of throwing.
       if (!entities["active_ams"]?.entity_id) {
         return;
@@ -1362,8 +1359,8 @@ export class A1ScreenCard extends LitElement {
           });
         }
       } else {
-        const isRack = device.model in RACK_AMS_TRAYS;
-        const trayCount = isRack ? RACK_AMS_TRAYS[device.model] : 4;
+        const isAms3h3p = device.model in AMS_3H_3P_TRAYS;
+        const trayCount = isAms3h3p ? AMS_3H_3P_TRAYS[device.model] : 4;
         const trays: { tray: number; spool: { entity_id: string } }[] = [];
         for (let n = 1; n <= trayCount; n++) {
           const entity_id = entities[`tray_${n}`]?.entity_id;
@@ -1373,17 +1370,17 @@ export class A1ScreenCard extends LitElement {
           }
         }
 
-        const rackLayout = isRack
-          ? layoutRackAms(device.model, trays, findAmsZones(this._hass, ams_device_id))
+        const ams3h3pLayout = isAms3h3p
+          ? layoutAms3h3p(device.model, trays, findAmsZones(this._hass, ams_device_id))
           : undefined;
         // Tray attributes and zones are missing while the printer is unavailable
-        if (spools.length === 0 || (isRack && !rackLayout)) this.#amsIncomplete = true;
+        if (spools.length === 0 || (isAms3h3p && !ams3h3pLayout)) this.#amsIncomplete = true;
 
         builtList.push({
           device_id: ams_device_id,
           active: active,
           spools: spools,
-          rackLayout,
+          ams3h3pLayout,
         });
       }
     });

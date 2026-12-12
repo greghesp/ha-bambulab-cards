@@ -26,7 +26,7 @@ export class InfoBar extends LitElement {
   private _resizeObserver?: ResizeObserver;
 
   firstUpdated() {
-    const infoSlots = this.renderRoot.querySelector(".extra-info");
+    const infoSlots = this.renderRoot.querySelector(".info-slots");
     this._resizeObserver = new ResizeObserver(() => this._checkWidth());
     if (infoSlots) {
       this._resizeObserver.observe(infoSlots);
@@ -43,9 +43,10 @@ export class InfoBar extends LitElement {
   }
 
   private _checkWidth() {
-    const infoSlots = this.renderRoot.querySelector(".extra-info");
+    const infoSlots = this.renderRoot.querySelector(".info-slots");
     if (infoSlots) {
-      this._showIcons = infoSlots.clientWidth > 108;
+      const isAmsHtModel = this._entities?.spools?.length === 1;
+      this._showIcons = infoSlots.clientWidth > (isAmsHtModel ? 160 : 108);
     }
   }
 
@@ -109,7 +110,7 @@ export class InfoBar extends LitElement {
 
   /* The zones shown here. The AMS 3H's dry box shows its own readings above its spools. */
   #infoBarZones() {
-    const dryBoxZone = this._entities?.rackAmsLayout?.dryBox?.zone?.zone;
+    const dryBoxZone = this._entities?.ams3h3pLayout?.dryBox?.zone?.zone;
     return (this._entities?.zones ?? []).filter((zone) => zone.zone !== dryBoxZone);
   }
 
@@ -123,6 +124,14 @@ export class InfoBar extends LitElement {
   }
 
   render() {
+    if (this._entities?.type === "AMS 3P" || this._entities?.ams3h3pLayout?.dryBox) {
+      const title = this._infoBar.title;
+      if (typeof title !== "string" || !title.trim()) return nothing;
+      return html`<div class="extra-info ams3h3p-title">
+        <div class="title">${title}</div>
+      </div>`;
+    }
+
     if (!this._infoBar.active) return nothing;
 
     // The AMS HT's card is usually too narrow for the title beside the readings, so there it moves
@@ -143,18 +152,6 @@ export class InfoBar extends LitElement {
         ${isAmsHtModel ? this.#renderHtTitle() : html`<div class="title">${this._infoBar.title}</div>`}
         <div class="info-slots">
           ${this.#renderNozzle()}
-          ${this._entities?.humidity
-            ? html`<div class="info" @click="${() => helpers.showEntityMoreInfo(this, this._entities.humidity)}">
-                ${this._showIcons
-                  ? html`<span>
-                           <ha-icon icon="mdi:water" style="color: ${this.getHumidityColor()}" />
-                         </span>`
-                  : nothing}
-                <span>
-                  ${this.hass.formatEntityState(this.hass.states[this._entities.humidity.entity_id])}
-                </span>
-              </div>`
-            : nothing}
           ${this._entities?.temperature
             ? html`<div class="info" @click="${() => helpers.showEntityMoreInfo(this, this._entities.temperature)}">
                 ${this._showIcons
@@ -164,6 +161,18 @@ export class InfoBar extends LitElement {
                   : nothing}
                 <span>
                   ${helpers.getFormattedEntityState(this.hass, this._entities.temperature.entity_id)}
+                </span>
+              </div>`
+            : nothing}
+          ${this._entities?.humidity
+            ? html`<div class="info" @click="${() => helpers.showEntityMoreInfo(this, this._entities.humidity)}">
+                ${this._showIcons
+                  ? html`<span>
+                           <ha-icon icon="mdi:water" style="color: ${this.getHumidityColor()}" />
+                         </span>`
+                  : nothing}
+                <span>
+                  ${this.hass.formatEntityState(this.hass.states[this._entities.humidity.entity_id])}
                 </span>
               </div>`
             : nothing}

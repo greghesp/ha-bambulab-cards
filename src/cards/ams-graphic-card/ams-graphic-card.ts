@@ -6,14 +6,14 @@ import { unsafeSVG } from "lit/directives/unsafe-svg.js";
 
 import { AMS_MODELS, MANUFACTURER } from "../../const";
 import { registerCustomCard } from "../../utils/custom-cards";
-import { getEmptyTrayLabel } from "../../utils/helpers";
+import { getBambuDeviceEntities, getEmptyTrayLabel } from "../../utils/helpers";
 import styles from "./card.styles";
 import { AMS_GRAPHIC_CARD_NAME } from "./const";
 import {
   Slot,
   VARIANTS,
   variantFromModel,
-  rackSlotCount,
+  ams3h3pSlotCount,
   amsDeviceModel,
   trayIsEmpty,
   TRANSLUCENT_COLOR,
@@ -50,8 +50,8 @@ const ICON_HUM =
 
 @customElement(AMS_GRAPHIC_CARD_NAME)
 export class AmsGraphicCard extends LitElement {
-  @state() private _config?: any;
-  @state() private _hass?: any;
+  @state() protected _config?: any;
+  @state() protected _hass?: any;
 
   private _popupEl?: HTMLElement;
 
@@ -72,7 +72,7 @@ export class AmsGraphicCard extends LitElement {
       subtitle: "",
       show_title: true,
       show_labels: true,
-      label_mode: "type",
+      label_mode: config.show_labels === false ? "none" : "type",
       show_empty_label: false,
       ...config,
       trays,
@@ -90,23 +90,21 @@ export class AmsGraphicCard extends LitElement {
     }
   }
 
-  /* The photo-style AMS 3H / 3P keeps the photo's proportions, so its height follows its width */
-  private _isRackPhoto(): boolean {
-    return !!rackSlotCount(this._resolve().variantKey) && this._config?.ams3h_style !== "classic";
-  }
-
   public getCardSize(): number {
-    if (this._isRackPhoto()) return 8;
-    if (rackSlotCount(this._resolve().variantKey)) return 6;
+    if (ams3h3pSlotCount(this._resolve().variantKey)) return 8;
     return 4 + (this._config?.show_info_bar === false ? 0 : 1);
   }
 
   /* Match the graphic style of the integration's own AMS card: 4 rows (plus 1 for the info
      bar), with AMS HT spanning a single column */
-  public getGridOptions() {
-    if (this._isRackPhoto()) return { columns: "full", min_columns: 6, rows: "auto" };
-    if (rackSlotCount(this._resolve().variantKey))
-      return { columns: "full", min_columns: 6, rows: 5, min_rows: 5 };
+  public getGridOptions(): {
+    columns: string | number;
+    min_columns: number;
+    rows: string | number;
+    min_rows?: number;
+  } {
+    if (ams3h3pSlotCount(this._resolve().variantKey))
+      return { columns: "full", min_columns: 6, rows: "auto" };
     const layout = this.getLayoutOptions();
     // getLayoutOptions counts columns out of 4; getGridOptions counts out of 12
     return {
@@ -118,8 +116,6 @@ export class AmsGraphicCard extends LitElement {
   }
 
   public getLayoutOptions() {
-    if (rackSlotCount(this._resolve().variantKey))
-      return { grid_rows: 5, grid_columns: 6, grid_min_rows: 5, grid_min_columns: 6 };
     const rows = this.getCardSize();
     const columns = this._resolve().variantKey === "ht" ? 1 : 4;
     return {
@@ -147,7 +143,7 @@ export class AmsGraphicCard extends LitElement {
       const d = devices[key];
       const isAms = d.manufacturer === MANUFACTURER && AMS_MODELS.includes(d.model);
       const variant = variantFromModel(d.model);
-      if (isAms && (rackSlotCount(variant) || !VARIANTS[variant]?.unsupported)) return key;
+      if (isAms && (ams3h3pSlotCount(variant) || !VARIANTS[variant]?.unsupported)) return key;
     }
     return "";
   }
@@ -161,7 +157,7 @@ export class AmsGraphicCard extends LitElement {
     return out.sort();
   }
 
-  private _resolve(): any {
+  protected _resolve(): any {
     const cfg = this._config || {};
     const hass = this._hass;
     const r: any = {
@@ -182,11 +178,16 @@ export class AmsGraphicCard extends LitElement {
       const ents = this._deviceEntities(cfg.ams);
       const trayEnts = findTrayEntities(hass, ents);
       if (trayEnts.length) r.trays = trayEnts;
+      const temperatureEntity = getBambuDeviceEntities(hass, cfg.ams, ["ams_temp"]).ams_temp?.entity_id;
+      const translatedTemperature = temperatureEntity && ents.includes(temperatureEntity)
+        ? temperatureEntity
+        : "";
       const dc = (e: string) =>
         (hass.states[e] && hass.states[e].attributes && hass.states[e].attributes.device_class) ||
         "";
       if (!r.tempEntity) {
         r.tempEntity =
+          translatedTemperature ||
           ents.find((e) => dc(e) === "temperature") ||
           ents.find((e) => /_temperature$/.test(e)) ||
           "";
@@ -202,7 +203,7 @@ export class AmsGraphicCard extends LitElement {
     return r;
   }
 
-  private _slot(entityId: string): Slot {
+  protected _slot(entityId: string): Slot {
     if (!entityId) {
       return { empty: true, type: "", color: "#000000", remain: -1, name: "", active: false };
     }
@@ -251,21 +252,21 @@ export class AmsGraphicCard extends LitElement {
 
   /* ---------- rendering ---------- */
 
-  private _stateValue(e: string): string {
+  protected _stateValue(e: string): string {
     const st = e && this._hass ? this._hass.states[e] : null;
     if (!st) return "";
     if (st.state === "unavailable" || st.state === "unknown") return "";
     return String(st.state);
   }
 
-  private _unit(e: string): string {
+  protected _unit(e: string): string {
     const st = e && this._hass ? this._hass.states[e] : null;
     return (st && st.attributes && st.attributes.unit_of_measurement) || "";
   }
 
-  private _head(r: any): TemplateResult | typeof nothing {
+  protected _head(r: any): TemplateResult | typeof nothing {
     const cfg = this._config || {};
-    const showTitle = cfg.show_title !== false && !!cfg.subtitle;
+    const showTitle = cfg.show_info_bar !== false && cfg.show_title !== false && !!cfg.subtitle;
     const chip = (e: string, icon: string, fallbackUnit: string) => {
       const v = this._stateValue(e);
       if (v === "") return nothing;
@@ -274,9 +275,9 @@ export class AmsGraphicCard extends LitElement {
     };
     const t = cfg.show_info_bar === false ? nothing : chip(r.tempEntity, ICON_TEMP, "°C");
     const h = cfg.show_info_bar === false ? nothing : chip(r.humEntity, ICON_HUM, "%");
-    // Which nozzle this AMS feeds, on printers with two. Shown even without the info bar, as
-    // it says where the filament goes rather than how the AMS is doing.
-    const n = connectedNozzleLabel(this._hass, r.nozzleEntity)
+    // Which nozzle this AMS feeds, on printers with two.
+    const n = cfg.show_info_bar !== false &&
+      connectedNozzleLabel(this._hass, r.nozzleEntity)
       ? html`<bambu-lab-nozzle-badge
           .hass=${this._hass}
           .entityId=${r.nozzleEntity}
@@ -296,11 +297,12 @@ export class AmsGraphicCard extends LitElement {
     if (!cfg || !this._hass) return nothing;
 
     const r = this._resolve();
-    if (rackSlotCount(r.variantKey)) {
+    const specialSlotCount = ams3h3pSlotCount(r.variantKey);
+    if (specialSlotCount) {
       return html`<bambu-lab-ams3h-graphic
         ._hass=${this._hass}
-        ._config=${cfg}
-        .slotCount=${rackSlotCount(r.variantKey)}
+        ._config=${{ ...cfg, show_info_bar: true }}
+        .slotCount=${specialSlotCount}
         @ams3h-filament=${(e: CustomEvent) => this._openFilamentPopup(e.detail.entityId)}
       ></bambu-lab-ams3h-graphic>`;
     }
@@ -338,7 +340,7 @@ export class AmsGraphicCard extends LitElement {
   /* One delegated handler for the spool labels. Adding a listener per label in updated() piled
      up a new one on every hass update, so one click opened the popup (and called
      get_filament_data) many times over. */
-  private _onCardClick(ev: Event): void {
+  protected _onCardClick(ev: Event): void {
     const label = ev
       .composedPath()
       .find((n) => n instanceof Element && n.hasAttribute("data-tray-entity")) as
@@ -351,7 +353,7 @@ export class AmsGraphicCard extends LitElement {
 
   /* Clicking a filament label opens the integration's filament popup; when the integration
      is not loaded it falls back to the native more-info dialog */
-  private async _openFilamentPopup(entityId: string): Promise<void> {
+  protected async _openFilamentPopup(entityId: string): Promise<void> {
     if (!entityId) return;
     if (customElements.get("ams-popup")) {
       let p = this._popupEl;

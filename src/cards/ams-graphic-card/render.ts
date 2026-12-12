@@ -147,7 +147,7 @@ export function renderSvg(o: RenderOpts): string {
   const baseSrc = BASE_IMAGES[geo.base];
 
   let svg =
-    `<svg class="art" viewBox="${vbx} ${vby} ${vbw} ${vbh}" preserveAspectRatio="xMidYMid meet"` +
+    `<svg class="art${geo.lcd ? " ht" : ""}" viewBox="${vbx} ${vby} ${vbw} ${vbh}" preserveAspectRatio="xMidYMid meet"` +
     ` xmlns="${SVG_NS}" aria-label="${esc(geo.name)} spool status">`;
 
   svg += "<defs>";

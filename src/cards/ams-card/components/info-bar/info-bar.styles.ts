@@ -11,6 +11,24 @@ export default css`
     height: 56px;
   }
 
+  :host(.four-spool) .extra-info {
+    height: 32px;
+  }
+
+  .extra-info.ams3h3p-title {
+    flex: none;
+    height: 32px;
+    min-height: 32px;
+    justify-content: flex-start;
+    padding: 0 16px;
+  }
+
+  .extra-info.ams3h3p-title .title {
+    width: auto;
+    flex: 1 1 auto;
+    text-align: left;
+  }
+
   .title {
     width: 50%;
   }
@@ -24,14 +42,15 @@ export default css`
   }
 
   .info {
-    background: #4f4f4f;
-    padding: 0.5em;
-    border-radius: 0.5em;
-    color: white;
-    font-size: smaller;
+    background: transparent;
+    padding: 0;
+    border-radius: 0;
+    color: var(--secondary-text-color);
+    font-size: 14px;
     display: flex;
     align-items: center;
-    gap: 0px;
+    gap: 4px;
+    white-space: nowrap;
   }
 
   .info ha-icon {

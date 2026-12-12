@@ -583,7 +583,7 @@ export default css`
     background-color: var(--primary-color);
   }
 
-  .rack-container {
+  .ams3h3p-container {
     margin-top: 4px;
     width: 100%;
     flex: 1;

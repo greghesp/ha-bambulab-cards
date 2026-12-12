@@ -9,15 +9,16 @@ import { customElement } from "../../utils/custom-element";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { esc, trayIsEmpty } from "./geo";
 import * as helpers from "../../utils/helpers";
-import { findAmsZones } from "../ams-card/zones";
+import { findAmsZones, findDryBoxZone } from "../ams-card/zones";
+import { renderSpoolGauge } from "../shared-components/spool/spool-gauge";
 import {
   PHOTO_STYLES,
   PhotoReading,
   PhotoTool,
-  RACK_PHOTO,
-  renderRackPhoto,
+  AMS3H3P_PHOTO,
+  renderAms3h3pPhoto,
   thermometerIcon,
-} from "./rack-photo";
+} from "./ams3h3p-photo";
 import {
   connectedNozzleLabel,
   findConnectedNozzleEntity,
@@ -102,7 +103,7 @@ const ams3hAvailable = (s) =>
 const ams3hValidColor = (c) => typeof c === "string" && /^#[\da-f]{6}([\da-f]{2})?$/i.test(c);
 const ams3hTrue = (v) => v === true || v === "true";
 // Studio alternates front/back trays along a common tool axis.
-function rackSlotX(number, count) {
+function ams3h3pSlotX(number, count) {
   return 284 + ((number - 1) * 832) / (count - 1);
 }
 function visibleFilamentColor(color) {
@@ -190,6 +191,7 @@ const ams3hText = (x, y, value, size = 24, attrs = "") =>
 @customElement("bambu-lab-ams3h-graphic")
 export class Ams3hGraphic extends LitElement {
   @property({ attribute: false }) slotCount = 9;
+  @property({ attribute: false }) gauge = false;
   @property({ attribute: false }) _hass: any;
   @property({ attribute: false }) _config: any;
   private _zoneResizeObserver?: ResizeObserver;
@@ -229,11 +231,22 @@ export class Ams3hGraphic extends LitElement {
             0;
     }
     if (!slots[active - 1] || slots[active - 1].offline || slots[active - 1].empty) active = 0;
-    const body =
-      this._config.ams3h_style === "classic"
-        ? this._renderAms3h(r, slots, active)
-        : this._renderAms3hPhoto(r, slots, active);
-    return html`${unsafeHTML(body)}${this._renderNozzleBadge()}`;
+    const body = this.gauge
+      ? this._renderAms3h(r, slots, active)
+      : this._renderAms3hPhoto(r, slots, active);
+    const title =
+      this._config.show_title !== false &&
+      typeof this._config.subtitle === "string" &&
+      this._config.subtitle.trim();
+    const titleMarkup = title
+      ? `<div class="ams3h-title">${esc(this._config.subtitle.trim())}</div>`
+      : "";
+    const titleStyle =
+      ".ams3h-title{display:flex;flex:none;box-sizing:border-box;align-items:center;width:100%;height:32px;padding:0 16px;overflow:hidden;color:var(--primary-text-color,#fff);font:500 15px/20px var(--ha-font-family-body,Arial,sans-serif);text-align:left;text-overflow:ellipsis;white-space:nowrap}";
+    const titledBody = body
+      .replace("</style>", `${titleStyle}</style>`)
+      .replace("<ha-card>", `<ha-card>${titleMarkup}`);
+    return html`${unsafeHTML(titledBody)}${this._config.show_info_bar !== false ? this._renderNozzleBadge() : nothing}`;
   }
 
   /* Which nozzle this AMS feeds, on printers with two: top right, above the zone reading */
@@ -302,40 +315,43 @@ export class Ams3hGraphic extends LitElement {
     // 空槽/缺实体必须保留原槽号，不因数组 filter 发生错位。
     r.trays = Array.from(
       { length: r.count },
-      (_, i) => cfg.ams3h_trays?.[i] || trayEntities[`tray_${i + 1}`]?.entity_id || ""
+      (_, i) => trayEntities[`tray_${i + 1}`]?.entity_id || ""
     );
+    const ambient = helpers.getBambuDeviceEntities(this._hass, cfg.ams, ["ams_temp", "humidity"]);
+    r.ambient = {
+      temperature: cfg.custom_temperature || ambient.ams_temp?.entity_id || "",
+      humidity: cfg.custom_humidity || ambient.humidity?.entity_id || "",
+    };
+    const dryBoxZone = r.count === 9 ? findDryBoxZone(zones) || zones[0] : undefined;
     r.zones = [1, 2].map((z) =>
       ["temperature", "humidity"].reduce(
         (zone, key) => {
           const translatedZone = zones.find((candidate) => candidate.zone === z);
+          const usesDryBoxOverride = r.count === 9 && dryBoxZone?.zone === z;
           const configured =
             cfg["zone_" + z + "_" + key + "_entity"] ||
-            (r.count === 9 && z === 1 && key === "temperature"
+            (usesDryBoxOverride && key === "temperature"
               ? cfg.custom_temperature
-              : r.count === 9 && z === 1 && key === "humidity"
+              : usesDryBoxOverride && key === "humidity"
                 ? cfg.custom_humidity
                 : "");
           const translatedEntity = translatedZone?.[key as "temperature" | "humidity"];
-          zone[key] = configured || translatedEntity?.entity_id || "";
+          const fallback = usesDryBoxOverride && key === "humidity" ? r.ambient.humidity : "";
+          zone[key] = configured || translatedEntity?.entity_id || fallback;
           return zone;
         },
-        {} as Record<string, string>
+        { zone: z, slots: zones.find((candidate) => candidate.zone === z)?.slots ?? [] } as Record<string, any>
       )
     );
     const remainingEntity = helpers.getBambuDeviceEntities(this._hass, cfg.ams, [
       "remaining_drying_time",
     ]).remaining_drying_time;
     r.remaining = remainingEntity?.entity_id || "";
-    const ambient = helpers.getBambuDeviceEntities(this._hass, cfg.ams, ["ams_temp", "humidity"]);
-    r.ambient = {
-      temperature: cfg.custom_temperature || ambient.ams_temp?.entity_id || "",
-      humidity: cfg.custom_humidity || ambient.humidity?.entity_id || "",
-    };
     const parent = dev?.via_device_id;
     const parentEntities = parent
       ? helpers.getBambuDeviceEntities(this._hass, parent, ["active_tray", "print_status"])
       : {};
-    r.activeEntity = cfg.active_tray_entity || parentEntities.active_tray?.entity_id || "";
+    r.activeEntity = parentEntities.active_tray?.entity_id || "";
     r.printStatusEntity = parentEntities.print_status?.entity_id || "";
     const toolDeviceIds = parent
       ? [
@@ -420,12 +436,12 @@ export class Ams3hGraphic extends LitElement {
     return `${Number(amount.toFixed(1))}${sensorUnit}`;
   }
 
-  /* Photo style: the AMS cut from a photo of its printer, see rack-photo.ts */
+  /* Photo style: the AMS cut from a photo of its printer, see ams3h3p-photo.ts */
   _renderAms3hPhoto(r, slots, active) {
     const hass = this._hass,
       cfg = this._config;
-    const geo = RACK_PHOTO[r.count === 7 ? "ams3p" : "ams3h"];
-    const panels = this._rackPanels(r);
+    const geo = AMS3H3P_PHOTO[r.count === 7 ? "ams3p" : "ams3h"];
+    const panels = this._ams3h3pPanels(r);
     const dryerPanel = panels.find((p) => p?.dryer);
     const drying = this._ams3hDrying(dryerPanel?.zone || {}, r.count === 9 ? [6, 8] : []);
     const reading = (panel): PhotoReading | null => {
@@ -492,7 +508,7 @@ export class Ams3hGraphic extends LitElement {
           .join(" · "),
       };
     });
-    const svg = renderRackPhoto(
+    const svg = renderAms3h3pPhoto(
       geo,
       {
         slots,
@@ -500,8 +516,7 @@ export class Ams3hGraphic extends LitElement {
         dryingSlots: drying.active ? drying.slots : new Set<number>(),
         showLabels: cfg.show_labels !== false,
         showEmptyLabel: !!cfg.show_empty_label,
-        readings:
-          cfg.show_info_bar !== false ? [reading(panels[0]), reading(panels[1])] : undefined,
+        readings: [reading(panels[0]), reading(panels[1])],
         tools,
         ariaLabel: `${r.count === 7 ? "AMS-3P" : "AMS-3H"}${a2pText(hass, "spoolStatus")}`,
       },
@@ -515,14 +530,16 @@ export class Ams3hGraphic extends LitElement {
       </style><ha-card>${svg}</ha-card>`;
   }
 
-  _rackPanels(r) {
+  _ams3h3pPanels(r) {
     if (r.count === 9) {
+      const dryBoxZone = findDryBoxZone(r.zones) || r.zones[0];
+      const chamberZone = r.zones.find((zone) => zone !== dryBoxZone) || r.zones[1];
       const dryer = {
-        ...r.zones[0],
-        remaining_drying_time: r.zones[0].remaining_drying_time || r.remaining,
+        ...dryBoxZone,
+        remaining_drying_time: dryBoxZone?.remaining_drying_time || r.remaining,
       };
       return [
-        { zone: r.zones[1], dryer: false },
+        { zone: chamberZone, dryer: false },
         { zone: dryer, dryer: true },
       ];
     }
@@ -607,11 +624,11 @@ export class Ams3hGraphic extends LitElement {
     );
   }
   _renderAms3h(r, slots, active) {
-    const panels = this._rackPanels(r);
+    const panels = this._ams3h3pPanels(r);
     const dryer = panels.find((p) => p?.dryer);
     const drying = this._ams3hDrying(dryer?.zone || {}, r.count === 9 ? [6, 8] : []);
     return `<style>
-      :host{display:block;height:100%;position:relative;
+      :host{display:block;position:relative;
         --a2p-panel:var(--ha-card-background,var(--card-background-color,#242424));
         --a2p-slot-outline:color-mix(in srgb,var(--secondary-text-color,#888) 72%,var(--a2p-panel));
         --a2p-text:var(--primary-text-color,#ddd);
@@ -619,7 +636,7 @@ export class Ams3hGraphic extends LitElement {
         --a2p-accent:var(--primary-color,#bbf747);
         --a2p-warm:var(--ams3h-drying-color,var(--warning-color,#ffa340));
         --a2p-drying-temperature:var(--ams3h-drying-temperature-color,var(--error-color,#ff4d4f));
-      }ha-card{display:flex;flex-direction:column;justify-content:center;height:100%;min-height:312px;padding:12px 0;box-sizing:border-box;overflow:hidden;background:var(--a2p-panel);border:0;border-radius:16px}
+      }ha-card{display:flex;flex-direction:column;justify-content:flex-start;min-height:0;padding:0;box-sizing:border-box;overflow:hidden;background:var(--a2p-panel);border:0;border-radius:16px}
       .art{display:block;flex:none;width:100%;height:auto;aspect-ratio:1096/532;color:var(--a2p-text);font-family:var(--ha-font-family-body,"Segoe UI","Microsoft YaHei",sans-serif)}
       text{fill:currentColor;pointer-events:none}.slot{color:#ddd;cursor:pointer}.slot-frame{fill:#131313;stroke:var(--a2p-slot-outline);stroke-width:1;vector-effect:non-scaling-stroke}
       .slot-number{fill:#404040;stroke:#777;stroke-width:.6;vector-effect:non-scaling-stroke}
@@ -629,7 +646,7 @@ export class Ams3hGraphic extends LitElement {
       .tool-frame{fill:none;stroke:transparent}.feed.active .tool-frame{stroke:var(--a2p-text);stroke-width:2;vector-effect:non-scaling-stroke}
       .feed.active .tool > path:not(:last-child){stroke:var(--a2p-text);stroke-width:1.5}.tool-filament{fill:none;stroke:var(--feed-color);stroke-width:6;stroke-linecap:round}
       .tool > path:not(:last-child){stroke:var(--a2p-text);stroke-width:1;stroke-linejoin:round}.zone{color:var(--a2p-text)}
-      .nozzle-sizes{transform:translateY(10px);display:block;flex:none;width:100%;height:auto;aspect-ratio:1096/44;color:var(--a2p-text);font-family:var(--ha-font-family-body,"Segoe UI","Microsoft YaHei",sans-serif)}
+      .nozzle-sizes{display:block;flex:none;width:100%;height:auto;margin:10px 0 4px;aspect-ratio:1096/44;color:var(--a2p-text);font-family:var(--ha-font-family-body,"Segoe UI","Microsoft YaHei",sans-serif)}
       .nozzle-size rect{fill:var(--a2p-panel);stroke:var(--a2p-slot-outline);stroke-width:1;vector-effect:non-scaling-stroke}
       .drying-frame{fill:none;stroke:var(--a2p-warm);stroke-width:2;pointer-events:none;stroke-opacity:.7;animation:a2pDrying 2.8s linear infinite}
       .drying-indicator{pointer-events:visiblePainted}
@@ -638,10 +655,9 @@ export class Ams3hGraphic extends LitElement {
       .slot:focus-visible{outline:3px solid var(--a2p-accent)}
       .nozzle-badge{position:absolute;top:10px;right:14px;z-index:2}
       </style><ha-card><svg class="art ams3h-art" viewBox="152 64 1096 532" xmlns="http://www.w3.org/2000/svg" aria-label="AMS-3${r.count === 7 ? "P" : "H"}${a2pText(this?._hass, "spoolStatus")}">
-      <defs><linearGradient id="spool-shade" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#000" stop-opacity=".16"/></linearGradient></defs>
       <rect x="152" y="64" width="1096" height="532" rx="18" fill="var(--a2p-panel)"/>
       <path d="M152 496H1248V578Q1248 596 1230 596H170Q152 596 152 578Z" fill="none"/>
-      ${this._config.show_info_bar !== false ? panels.map((p, i) => (p ? this._ams3hZone(p.zone, i + 1, i ? 1120 : 177, p.dryer) : "")).join("") : ""}
+      ${panels.map((p, i) => (p ? this._ams3hZone(p.zone, i + 1, i ? 1120 : 177, p.dryer) : "")).join("")}
       ${slots.map((s) => this._ams3hPath(s, s.number === active)).join("")}
       ${slots.map((s) => this._ams3hSlot(s, s.number === active, !!active, drying.active && drying.slots.has(s.number))).join("")}
       </svg><svg class="nozzle-sizes" viewBox="152 0 1096 44" xmlns="http://www.w3.org/2000/svg">
@@ -656,7 +672,7 @@ export class Ams3hGraphic extends LitElement {
             diameter > 0
               ? String(diameter)
               : "";
-          const x = rackSlotX(i + 1, r.count);
+          const x = ams3h3pSlotX(i + 1, r.count);
           return (
             '<g class="nozzle-size" data-tool="' +
             (i + 1) +
@@ -703,58 +719,37 @@ export class Ams3hGraphic extends LitElement {
   }
 
   _ams3hSlot(s, active, hasActive, drying) {
-    const x = rackSlotX(s.number, s.count),
+    const x = ams3h3pSlotX(s.number, s.count),
       y = s.number % 2 === 0 ? 80 : 292;
     const backRow = s.number % 2 === 0;
     const percentageY = backRow ? 40 : 38;
     const materialY = y + (backRow ? 184 : 174);
     const cls = `slot${drying ? " drying" : ""}${active ? " active" : hasActive ? " dimmed" : ""}${s.empty ? " empty" : ""}${s.offline ? " offline" : ""}`;
     const label = s.external ? `${s.number}-EXT` : s.number;
+    const labelMode =
+      this._config.show_labels === false ? "none" : this._config.label_mode || "type";
+    const spoolLabel = labelMode === "name" ? s.name || s.material : s.material;
     const title = `${label} · ${s.material} · ${s.name} · ${s.remaining}${active ? a2pText(this?._hass, "inUse") : ""}`;
     const dryingMark = drying
       ? `<g class="drying-indicator" role="img" aria-label="${a2pText(this._hass, "dryingStatus")}"><title>${a2pText(this._hass, "dryingStatus")}</title><g transform="translate(${x + 49} ${y + 13})" fill="none" stroke="var(--a2p-warm)" stroke-width="2.5" stroke-linecap="round"><path d="M3 23C-2 18 8 13 3 8M11 23C6 18 16 13 11 3M19 23C14 18 24 13 19 8"/></g></g><path class="drying-frame" d="M${x - 72} ${y + 3}H${x + 72}A12 12 0 0 1 ${x + 84} ${y + 15}V${y + 180}A12 12 0 0 1 ${x + 72} ${y + 192}H${x - 72}A12 12 0 0 1 ${x - 84} ${y + 180}V${y + 15}A12 12 0 0 1 ${x - 72} ${y + 3}Z"/>`
       : "";
-    const colors = s.colors.length ? s.colors : [s.color];
-    // 旋转条纹：整圈 360° 匀速转动，用 mask 精确裁到耗材填充带（mask 认描边，
-    // clipPath 只认填充，会导致中间空心处也出现动画）。
-    const bandMask =
-      s.amount > 0 && !matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? `<mask id="a2p-band-${s.number}" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse">` +
-          `<circle r="34" fill="none" stroke="#fff" stroke-width="25" pathLength="100" stroke-dasharray="${s.amount} ${100 - s.amount}" transform="rotate(-90)"/></mask>`
-        : "";
-    // 沿圆周方向的光带：几段同起点的圆弧叠出「头亮尾淡」的光圈，整组匀速旋转。
-    const ringLight = ["17 83", "11 89", "6 94", "2 98"]
-      .map(
-        (dash, i) =>
-          `<circle r="34" fill="none" stroke="#ffffff" stroke-width="25" pathLength="100"` +
-          ` stroke-dasharray="${dash}" stroke-opacity="${[".08", ".10", ".14", ".18"][i]}"/>`
-      )
-      .join("");
-    const spin =
-      active && bandMask
-        ? `${bandMask}<g mask="url(#a2p-band-${s.number})" style="pointer-events:none"><g>${ringLight}` +
-          `<animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="12s" repeatCount="indefinite"/></g></g>`
-        : "";
-    const segments = colors
-      .map(
-        (c, i) =>
-          `<circle cx="0" cy="0" r="34" fill="none" stroke="${esc(c)}" stroke-width="25" pathLength="100" stroke-dasharray="${s.amount / colors.length} ${100 - s.amount / colors.length}" stroke-dashoffset="${(-i * s.amount) / colors.length}" transform="rotate(-90)"/>`
-      )
-      .join("");
+    const gauge = renderSpoolGauge({
+      colors: s.colors.length ? s.colors : [s.color],
+      amount: s.amount,
+      empty: s.empty,
+      offline: s.offline,
+      percentage: s.pct,
+      percentageY,
+      active,
+    });
     return `<g class="${cls}" data-slot="${s.number}" data-entity="${esc(s.entity)}" role="button" tabindex="0" aria-label="${esc(title)}"><title>${esc(title)}</title>
         <rect class="slot-frame" x="${x - 87}" y="${y}" width="174" height="195" rx="15"/>${dryingMark}
         <rect class="slot-number" x="${x - 77}" y="${y + 10}" width="${s.external ? 82 : 29}" height="29" rx="14" fill="#343434"/>
         ${ams3hText(x - 63, y + 34, label, 25, s.external ? "" : 'text-anchor="middle"')}
-        <g transform="translate(${x} ${y + 93})" class="spool">
-          ${
-            s.empty || s.offline
-              ? `<circle r="51" fill="#1e1e1e" stroke="#555" stroke-width="2" stroke-dasharray="4 4"/>${ams3hText(0, 9, s.offline ? "—" : "/", 26, 'text-anchor="middle" fill="#888"')}`
-                : `<circle r="51" fill="#282828" stroke="#686868" stroke-width="3"/>${segments}<circle r="46" fill="url(#spool-shade)"/><circle r="20" fill="#131313" stroke="#555" stroke-width="4"/>${s.pct ? ams3hText(0, percentageY, s.pct, 18, 'text-anchor="middle" fill="#e8e8e8"') : ""}<path d="M35 0h9" stroke="#888" stroke-opacity=".5" stroke-width="6" stroke-linecap="round"/>${spin}`
-          }
-              </g>${this._config.show_labels !== false && (!s.empty || this._config.show_empty_label) ? ams3hText(x, materialY, s.material.length > 13 ? s.material.slice(0, 12) + "…" : s.material, 25, 'class="slot-label" text-anchor="middle"') : ""}</g>`;
+        <g transform="translate(${x} ${y + 93})" class="spool">${gauge}</g>${labelMode !== "none" && (!s.empty || this._config.show_empty_label) ? ams3hText(x, materialY, spoolLabel.length > 13 ? spoolLabel.slice(0, 12) + "…" : spoolLabel, 25, 'class="slot-label" text-anchor="middle"') : ""}</g>`;
   }
   _ams3hPath(s, active) {
-    const x = rackSlotX(s.number, s.count),
+    const x = ams3h3pSlotX(s.number, s.count),
       y = s.number % 2 === 0 ? 275 : 487;
     return `<g class="feed${active ? " active" : ""}" data-tool="${s.number}" style="--feed-color:${esc(s.color)}">
         <path class="tube" d="M${x} ${y}V545"/>

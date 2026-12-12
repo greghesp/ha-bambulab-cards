@@ -21,7 +21,7 @@ export const PRINTER_MODELS = [
 export const AMS_3H_MODEL = "AMS 3H";
 export const AMS_3P_MODEL = "AMS 3P";
 // The AMS units built into the Swaptek printers, and how many trays they have
-export const RACK_AMS_TRAYS: { [model: string]: number } = {
+export const AMS_3H_3P_TRAYS: { [model: string]: number } = {
     [AMS_3H_MODEL]: 9,
     [AMS_3P_MODEL]: 7,
 };
