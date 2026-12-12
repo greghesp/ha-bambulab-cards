@@ -4,7 +4,7 @@ export default defineConfig({
   testDir: "./tests/visual",
   snapshotDir: "./tests/visual/snapshots",
   fullyParallel: true,
-  workers: process.env.CI ? 4 : undefined,
+  workers: process.env.CI ? 8 : undefined,
   retries: 0,
   reporter: "list",
   expect: {
