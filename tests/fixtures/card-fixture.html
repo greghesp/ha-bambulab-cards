@@ -7,8 +7,9 @@
     <style>
       :root {
         color-scheme: light;
-        font-family: Arial, sans-serif;
+        font-family: "Liberation Sans", sans-serif;
         background: #eceff1;
+        --ha-font-family-body: "Liberation Sans";
         --card-background-color: #ffffff;
         --ha-card-background: #ffffff;
         --primary-text-color: #212121;
@@ -101,7 +102,7 @@
       addEntity("sensor.panda_humidity", "printer_x1c", "humidity", "42", { unit_of_measurement: "%", device_class: "humidity" });
       addEntity("sensor.panda_print_progress", "printer_x1c", "print_progress", "68", { unit_of_measurement: "%" });
       addEntity("sensor.panda_remaining_time", "printer_x1c", "remaining_time", "54", { unit_of_measurement: "min" });
-      addEntity("sensor.panda_end_time", "printer_x1c", "end_time", "2026-12-11T14:32:00+00:00", {});
+      addEntity("sensor.panda_end_time", "printer_x1c", "end_time", "2026-12-12T14:32:00+00:00", {});
       addEntity("light.panda_chamber_light", "printer_x1c", "chamber_light", "on", {});
       addEntity("sensor.panda_print_status", "printer_x1c", "print_status", "running", {});
       addEntity("sensor.panda_stage", "printer_x1c", "stage", "printing", {});

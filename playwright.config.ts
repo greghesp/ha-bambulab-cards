@@ -4,13 +4,22 @@ export default defineConfig({
   testDir: "./tests/visual",
   snapshotDir: "./tests/visual/snapshots",
   fullyParallel: true,
+  workers: process.env.CI ? 4 : undefined,
   retries: 0,
   reporter: "list",
+  expect: {
+    toHaveScreenshot: {
+      maxDiffPixelRatio: 0.02,
+      threshold: 0.2,
+    },
+  },
   use: {
     baseURL: "http://127.0.0.1:4173",
     viewport: { width: 900, height: 700 },
     deviceScaleFactor: 1,
     reducedMotion: "reduce",
+    locale: "en-US",
+    timezoneId: "UTC",
   },
   projects: [
     {

@@ -2,6 +2,8 @@ name: Frontend Build Check
 
 on:
   push:
+    branches:
+      - main
   pull_request:
 
 jobs:
@@ -25,3 +27,25 @@ jobs:
 
       - name: 🧵 Build Frontend
         run: npm run build:strict
+
+      - name: Install Playwright Chromium
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-liberation
+          npx playwright install --with-deps chromium
+
+      - name: Run unit tests
+        run: npm run test:unit
+
+      - name: Run visual tests
+        run: npm run test:visual
+
+      - name: Upload Playwright results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore

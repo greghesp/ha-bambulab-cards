@@ -1,8 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 
 async function openFixture(page: Page, query: string) {
+  await page.clock.setFixedTime(new Date("2026-12-12T12:00:00Z"));
   await page.goto(`/?${query}`);
   await expect(page.locator("html")).toHaveAttribute("data-ready", "true");
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
   await page.waitForTimeout(100);
 }
 

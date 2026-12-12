@@ -23,5 +23,5 @@
     }
   },
   "include": ["**/*.ts", "images.d.ts"],
-  "exclude": ["node_modules", "tests"]
+  "exclude": ["node_modules", "tests", "playwright.config.ts", "vitest.config.ts"]
 }
