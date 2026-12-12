@@ -309,8 +309,52 @@ done.
 |---|---|
 | `npm start` | Watch, rebuild and serve on port 4000 |
 | `npm run build` | Production build into `dist/`, ignoring type errors |
-| `npm run build:strict` | Production build that fails on type errors. CI runs this on every push and PR |
+| `npm run build:strict` | Production build that fails on type errors; this is run by CI |
+| `npm run test:unit` | Run Vitest unit tests |
+| `npm run test:visual` | Run Playwright visual regression tests |
+| `npm run test:visual:update` | Update Playwright screenshot baselines |
+| `npm run test` | Run unit and visual tests |
 | `npm run format` | Format the code with Prettier |
+
+### Testing
+
+Unit tests use Vitest and cover pure TypeScript helpers and geometry calculations.
+Visual tests use Playwright to render real custom elements with deterministic mock
+Home Assistant data, then compare screenshots against baselines in
+`tests/visual/snapshots/`.
+
+Install the test dependencies and Chromium browser once:
+
+```bash
+npm ci
+npx playwright install --with-deps chromium
+```
+
+Run all tests:
+
+```bash
+npm run test
+```
+
+Run one type of test separately:
+
+```bash
+npm run test:unit
+npm run test:visual
+```
+
+The visual suite covers the AMS, AMS Graphic and AMS Gauge cards across 1, 4, 7
+and 9 spool configurations, plus title, info-bar and spool-label variations.
+Review visual changes carefully before updating the approved baselines:
+
+```bash
+npm run test:visual:update
+npm run test:visual
+```
+
+Only commit updated screenshots that correspond to intentional visual changes.
+The PR workflow runs the strict build, unit tests and visual tests. Direct-push
+checks run for `main`; pull requests run independently of direct pushes.
 
 ### Layout
 
@@ -363,6 +407,7 @@ Report card problems on
 [ha-bambulab's issues](https://github.com/greghesp/ha-bambulab/issues?q=label%3Afrontend)
 with the **frontend** label. Read the
 [contributing guide](https://docs.page/greghesp/ha-bambulab/misc/contributing),
-open PRs against `main`, and make sure `npm run build:strict` passes.
+open PRs against `main`, and make sure `npm run build:strict` and
+`npm run test` pass.
 
 If you feel these custom cards are valuable and want to support them in other ways, you can [buy Greg a coffee](https://Ko-fi.com/greghesp).
