@@ -4,7 +4,7 @@ import { customElement } from "../../utils/custom-element";
 import { registerCustomCard } from "../../utils/custom-cards";
 import { FILAMENT_INVENTORY_CARD_EDITOR_NAME, FILAMENT_INVENTORY_CARD_NAME } from "./const";
 import { styles } from "./card.styles";
-import { getSpoolLocations, InventorySpool, spoolLocations, SpoolLocation, weight } from "./inventory";
+import { getSpoolLocations, InventorySpool, normalizeFilamentColor, spoolLocations, SpoolLocation, weight } from "./inventory";
 
 registerCustomCard({
   type: FILAMENT_INVENTORY_CARD_NAME,
@@ -107,8 +107,7 @@ export class FilamentInventoryCard extends LitElement {
   }
 
   private _renderSpool(spool: InventorySpool, locations: SpoolLocation[]) {
-    const color = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(spool.color || "") ? spool.color!.slice(0, 7) : "transparent";
-    const colorLabel = /^#[0-9a-f]{6}ff$/i.test(spool.color || "") ? spool.color!.slice(0, 7) : spool.color;
+    const { color, label: colorLabel } = normalizeFilamentColor(spool.color);
     const remaining = weight(spool.netWeight);
     const total = weight(spool.totalNetWeight);
     const location = locations.map((item) => [item.printerName, item.deviceName, item.slot == null ? "" : item.slot].filter(Boolean).join(" · ")).join(", ");

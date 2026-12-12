@@ -78,3 +78,10 @@ export function weight(value: unknown): number | undefined {
   const result = Number(value);
   return Number.isFinite(result) && result >= 0 ? result : undefined;
 }
+
+export function normalizeFilamentColor(value: unknown): { color: string; label: string } {
+  const rawColor = typeof value === "string" ? value.trim() : "";
+  const hexColor = /^#?([0-9a-f]{6})(?:[0-9a-f]{2})?$/i.exec(rawColor);
+  const color = hexColor ? `#${hexColor[1]}` : "transparent";
+  return { color, label: hexColor ? color : rawColor };
+}
