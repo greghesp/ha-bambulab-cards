@@ -11,6 +11,8 @@ export default defineConfig({
     viewport: { width: 900, height: 700 },
     deviceScaleFactor: 1,
     reducedMotion: "reduce",
+    locale: "en-US",
+    timezoneId: "UTC",
   },
   projects: [
     {
