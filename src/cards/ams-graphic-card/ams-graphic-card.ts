@@ -268,7 +268,6 @@ export class AmsGraphicCard extends LitElement {
         ._hass=${this._hass}
         ._config=${{ ...cfg, show_nozzle: resolveInfoOptions(cfg, false).nozzle }}
         .slotCount=${specialSlotCount}
-        @ams3h-filament=${(e: CustomEvent) => this._openFilamentPopup(e.detail.entityId)}
       ></bambu-lab-ams3h-graphic>`;
     }
     if (r.geo.unsupported) {

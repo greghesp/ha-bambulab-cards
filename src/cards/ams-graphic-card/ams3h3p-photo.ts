@@ -119,7 +119,8 @@ const READ_W = 312,
   TOOL_H = 92;
 
 export function thermometerIcon(x: number, y: number, size: number, color = "#e53935"): string {
-  return `<foreignObject x="${x}" y="${y}" width="${size}" height="${size}"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${size}px;height:${size}px"><ha-icon icon="mdi:thermometer" style="--mdc-icon-size:${size}px;color:${color}"></ha-icon></div></foreignObject>`;
+  // Plain SVG: Safari on iOS does not draw a foreignObject that is scaled
+  return `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path fill="${color}" d="M15 13V5A3 3 0 0 0 9 5V13A5 5 0 1 0 15 13M12 4A1 1 0 0 1 13 5V8H11V5A1 1 0 0 1 12 4Z"/></svg>`;
 }
 
 export interface PhotoSlot {
