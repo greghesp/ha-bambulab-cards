@@ -76,6 +76,22 @@
           model: "X1C",
           disabled_by: null,
         },
+        printer_h3c: {
+          id: "printer_h3c",
+          name: "Panda H3C",
+          name_by_user: "Panda H3C",
+          manufacturer: "Bambu Lab",
+          model: "H3C",
+          disabled_by: null,
+        },
+        printer_p3c: {
+          id: "printer_p3c",
+          name: "Panda P3C",
+          name_by_user: "Panda P3C",
+          manufacturer: "Bambu Lab",
+          model: "P3C",
+          disabled_by: null,
+        },
         ams_fixture: {
           id: "ams_fixture",
           name: "AMS Fixture",
@@ -106,6 +122,23 @@
       addEntity("light.panda_chamber_light", "printer_x1c", "chamber_light", "on", {});
       addEntity("sensor.panda_print_status", "printer_x1c", "print_status", "running", {});
       addEntity("sensor.panda_stage", "printer_x1c", "stage", "printing", {});
+
+      for (const printer of ["h3c", "p3c"]) {
+        const deviceId = `printer_${printer}`;
+        const prefix = `sensor.panda_${printer}`;
+        addEntity(`${prefix}_nozzle_temperature`, deviceId, "nozzle_temp", "225", { unit_of_measurement: "°C", device_class: "temperature" });
+        addEntity(`${prefix}_target_nozzle_temperature`, deviceId, "target_nozzle_temp", "240", { unit_of_measurement: "°C", device_class: "temperature" });
+        addEntity(`${prefix}_bed_temperature`, deviceId, "bed_temp", "60", { unit_of_measurement: "°C", device_class: "temperature" });
+        addEntity(`${prefix}_target_bed_temperature`, deviceId, "target_bed_temp", "65", { unit_of_measurement: "°C", device_class: "temperature" });
+        addEntity(`${prefix}_chamber_temperature`, deviceId, "chamber_temp", "28", { unit_of_measurement: "°C", device_class: "temperature" });
+        addEntity(`${prefix}_humidity`, deviceId, "humidity", "42", { unit_of_measurement: "%", device_class: "humidity" });
+        addEntity(`${prefix}_print_progress`, deviceId, "print_progress", "68", { unit_of_measurement: "%" });
+        addEntity(`${prefix}_remaining_time`, deviceId, "remaining_time", "54", { unit_of_measurement: "min" });
+        addEntity(`${prefix}_end_time`, deviceId, "end_time", "2026-12-12T14:32:00+00:00", {});
+        addEntity(`${prefix}_print_status`, deviceId, "print_status", "running", {});
+        addEntity(`${prefix}_stage`, deviceId, "stage", "printing", {});
+        addEntity(`light.panda_${printer}_chamber_light`, deviceId, "chamber_light", "on", {});
+      }
 
       const spoolCount = Number(params.get("spools") || 4);
       const amsModels = { 1: "AMS HT", 4: "AMS 2 Pro", 7: "AMS 3P", 9: "AMS 3H" };
@@ -160,10 +193,11 @@
 
       let card;
       if (cardType === "print-status") {
+        const printerId = params.get("printer") || "printer_x1c";
         card = document.createElement("ha-bambulab-print_status-card");
         card.setConfig({
           type: "custom:ha-bambulab-print_status-card",
-          printer: "printer_x1c",
+          printer: printerId,
           style: "graphic",
           show_printer_name: true,
           show_cover: false,

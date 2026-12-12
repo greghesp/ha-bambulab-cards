@@ -32,8 +32,18 @@ test("Print Status card, light theme", async ({ page }) => {
 });
 
 test("Print Status card in a narrow column", async ({ page }) => {
-  await openFixture(page, "card=print-status&theme=light&width=360");
+  await openFixture(page, "card=print-status&theme=light&width=360&printer=printer_x1c");
   await expect(page.locator("#card")).toHaveScreenshot("print-status-x1c-narrow.png");
+});
+
+test("Print Status H3C card in a narrow column", async ({ page }) => {
+  await openFixture(page, "card=print-status&theme=light&width=360&printer=printer_h3c");
+  await expect(page.locator("#card")).toHaveScreenshot("print-status-h3c-narrow.png");
+});
+
+test("Print Status P3C card in a narrow column", async ({ page }) => {
+  await openFixture(page, "card=print-status&theme=light&width=360&printer=printer_p3c");
+  await expect(page.locator("#card")).toHaveScreenshot("print-status-p3c-narrow.png");
 });
 
 const amsCards = [

@@ -305,8 +305,8 @@ export class PrintStatusCard extends EntityProvider {
     cover_image:       { x: 50,   y: 60, width: 50,  height: 50 },
     door_open:         { x: 83,   y: 60, width: 20,  height: 0 },
     power_usage:       { x: 17,   y: 85, width: 25,  height: 0 },
-    bed_temp:          { x: 50,   y: 88, width: 25,  height: 0, click_target: "target_bed_temperature" },
-    stage:             { x: 50,   y: 96, width: 300, height: 0 },
+    bed_temp:          { x: 50,   y: 87, width: 25,  height: 0, click_target: "target_bed_temperature" },
+    stage:             { x: 50,   y: 97, width: 300, height: 0 },
   };
 
   private X1CEntityUX: { [key: string]: EntityUX | undefined } = {
