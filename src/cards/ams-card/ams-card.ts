@@ -51,6 +51,7 @@ export class AMS_CARD extends LitElement {
   @state() private _filamentLabel: "name" | "type" = "name";
   @state() private _spoolAnimReflection;
   @state() private _spoolAnimWiggle;
+  @state() private _showRemaining = true;
   private _entityList: { [key: string]: helpers.Entity } = {};
   private _trays: { tray: number; spool: helpers.Entity }[] = [];
   private _zonesKey?: string;
@@ -163,6 +164,7 @@ export class AMS_CARD extends LitElement {
     this._filamentLabel = config.filament_label === "type" ? "type" : "name";
     this._spoolAnimReflection = (config.spool_anim_reflection == undefined) ? true : config.spool_anim_reflection;
     this._spoolAnimWiggle = config.spool_anim_wiggle == undefined ? false : config.spool_anim_wiggle;
+    this._showRemaining = config.show_remaining !== false;
     this._showHumidityPercentage = (config.show_humidity_percentage == undefined) ? true : config.show_humidity_percentage;
     this._customHumidity = config.custom_humidity === "" ? nothing : config.custom_humidity;
     this._customTemperature =
@@ -287,6 +289,7 @@ export class AMS_CARD extends LitElement {
         .filamentLabel=${this._filamentLabel}
         .spoolAnimReflection=${this._spoolAnimReflection}
         .spoolAnimWiggle=${this._spoolAnimWiggle}
+        .showRemaining=${this._showRemaining}
       />
     `;
   }

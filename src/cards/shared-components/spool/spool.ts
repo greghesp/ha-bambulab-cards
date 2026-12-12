@@ -17,6 +17,7 @@ export class Spool extends LitElement {
   @property({ type: String }) public type_display_mode: "name" | "type" = "name";
   @property({ type: Boolean }) public spool_anim_reflection: boolean = true;
   @property({ type: Boolean }) public spool_anim_wiggle: boolean = true;
+  @property({ type: Boolean }) public show_remaining: boolean = true;
   @property({ type: String })  public entity_id!: string;
   @property({ type: String })  public remaining_entity?: string;
   @property({ type: String })  public drying_entity?: string;
@@ -140,7 +141,7 @@ export class Spool extends LitElement {
         </div>
       `;
     }
-    const remaining = this.remainingLabel();
+    const remaining = this.show_remaining ? this.remainingLabel() : nothing;
     return remaining !== nothing
       ? html`
           <div class="remaining-percent">

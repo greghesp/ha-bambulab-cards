@@ -161,6 +161,7 @@ export interface PhotoOptions {
   dryingSlots: Set<number>; // slots in the dry box while it is drying
   showLabels: boolean;
   showEmptyLabel: boolean;
+  showRemaining: boolean;
   readings?: [PhotoReading | null, PhotoReading | null]; // left, right; omitted when the info bar is off
   tools: PhotoTool[];
   ariaLabel: string;
@@ -363,7 +364,7 @@ export function renderAms3h3pPhoto(g: Ams3h3pPhotoGeo, o: PhotoOptions, inUse: s
         s.offline,
         front
       );
-    if (known(s)) {
+    if (o.showRemaining && known(s)) {
       out += chip(cx, front ? g.frontPctY : g.backPctY, s.remaining, 20, 30, w - 12);
     }
     if (o.showLabels && (!(s.empty || s.offline) || o.showEmptyLabel)) {

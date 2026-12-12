@@ -129,7 +129,7 @@ export class AmsGaugeCard extends AmsGraphicCard {
               amount,
               empty: slot.empty,
               offline: slot.missing,
-              percentage: percent,
+              percentage: this._config.show_remaining === false ? "" : percent,
               percentageY: 38,
               active: slot.active,
             })}</g>`

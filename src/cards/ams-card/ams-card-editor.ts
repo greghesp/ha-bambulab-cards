@@ -77,6 +77,11 @@ export class AmsCardEditor extends LitElement {
               ]
             : []),
           {
+            name: "show_remaining",
+            label: "Show remaining percentage",
+            selector: { boolean: true },
+          },
+          {
             name: "spool_label",
             label: "Spool label",
             selector: {
@@ -159,6 +164,7 @@ export class AmsCardEditor extends LitElement {
             show_nozzle: show.nozzle,
             show_temperature: show.temperature,
             show_humidity: show.humidity,
+            show_remaining: this._config?.show_remaining !== false,
             spool_label: spoolLabel,
           }}
           .schema=${schema}

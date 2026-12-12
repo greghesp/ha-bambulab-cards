@@ -337,6 +337,7 @@ export class AmsGraphicCard extends LitElement {
       slots,
       trayEntities: r.trays,
       showLabels: cfg.show_labels !== false,
+      showRemaining: cfg.show_remaining !== false,
       labelMode: cfg.label_mode || "type",
       showEmptyLabel: cfg.show_empty_label === true,
       emptyLabels: r.trays.map((id: string) => getEmptyTrayLabel(this._hass, id)),

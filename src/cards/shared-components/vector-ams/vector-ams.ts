@@ -18,6 +18,7 @@ export class VectorAms extends LitElement {
   @property() public filamentLabel: "name" | "type" = "name";
   @property() public spoolAnimReflection;
   @property() public spoolAnimWiggle;
+  @property() public showRemaining = true;
   @property() public hideControls: boolean = false;
   @property() public customRemaining: { [entity_id: string]: string } = {};
 
@@ -37,6 +38,7 @@ export class VectorAms extends LitElement {
         .type_display_mode=${this.filamentLabel}
         .spool_anim_reflection=${this.spoolAnimReflection}
         .spool_anim_wiggle=${this.spoolAnimWiggle}
+        .show_remaining=${this.showRemaining}
         .hideControls=${this.hideControls}
       ></ha-bambulab-spool>
     `;

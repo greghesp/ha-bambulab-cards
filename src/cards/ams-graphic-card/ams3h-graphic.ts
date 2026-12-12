@@ -515,6 +515,7 @@ export class Ams3hGraphic extends LitElement {
         active,
         dryingSlots: drying.active ? drying.slots : new Set<number>(),
         showLabels: cfg.show_labels !== false,
+        showRemaining: cfg.show_remaining !== false,
         showEmptyLabel: !!cfg.show_empty_label,
         readings: [reading(panels[0]), reading(panels[1])],
         tools,
@@ -738,7 +739,7 @@ export class Ams3hGraphic extends LitElement {
       amount: s.amount,
       empty: s.empty,
       offline: s.offline,
-      percentage: s.pct,
+      percentage: this._config.show_remaining === false ? "" : s.pct,
       percentageY,
       active,
     });

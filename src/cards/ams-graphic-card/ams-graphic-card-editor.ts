@@ -73,6 +73,11 @@ export class AmsGraphicCardEditor extends LitElement {
             },
           ]),
       {
+        name: "show_remaining",
+        label: "Show remaining percentage",
+        selector: { boolean: {} },
+      },
+      {
         name: "spool_label",
         label: "Spool label",
         selector: {
@@ -148,6 +153,7 @@ export class AmsGraphicCardEditor extends LitElement {
       show_nozzle: show.nozzle,
       show_temperature: show.temperature,
       show_humidity: show.humidity,
+      show_remaining: this._config?.show_remaining !== false,
     };
     const schema = this._schema(
       this._config?.show_labels !== false,

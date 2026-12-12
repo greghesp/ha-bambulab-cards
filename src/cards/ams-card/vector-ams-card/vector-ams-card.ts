@@ -13,6 +13,7 @@ export class VectorAmsCard extends LitElement {
   @property() public filamentLabel: "name" | "type" = "name";
   @property() public spoolAnimReflection;
   @property() public spoolAnimWiggle;
+  @property() public showRemaining = true;
   @property() public customRemaining: { [entity_id: string]: string } = {};
 
   @consume({ context: entitiesContext, subscribe: true })
@@ -50,6 +51,7 @@ export class VectorAmsCard extends LitElement {
                 .filamentLabel=${this.filamentLabel}
                 .spoolAnimReflection=${this.spoolAnimReflection}
                 .spoolAnimWiggle=${this.spoolAnimWiggle}
+                .showRemaining=${this.showRemaining}
               ></ha-bambulab-vector-ams>
             </div>
           </div>
@@ -85,6 +87,7 @@ export class VectorAmsCard extends LitElement {
                     .type_display_mode=${this.filamentLabel}
                     .spool_anim_reflection=${this.spoolAnimReflection}
                     .spool_anim_wiggle=${this.spoolAnimWiggle}
+                    .show_remaining=${this.showRemaining}
                   ></ha-bambulab-spool>
                 `
               )}
