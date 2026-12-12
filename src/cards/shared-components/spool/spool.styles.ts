@@ -219,7 +219,7 @@ export default css`
     white-space: nowrap;
     color: white;
     font-size: small;
-    height: 56px;
+    height: var(--ha-bambulab-spool-info-height, 56px);
     display: flex;
     justify-content: center;
     align-items: center;

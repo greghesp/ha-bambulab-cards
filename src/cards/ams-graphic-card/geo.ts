@@ -78,7 +78,7 @@ const AMS_LIKE: Pick<
   | "vb"
   | "mech"
 > = {
-  centers: [155.75, 284.5, 414.25, 542.75],
+  centers: [105.75, 234.5, 364.25, 492.75],
   spW: 101,
   spH: 265,
   spY: 19,
@@ -87,8 +87,8 @@ const AMS_LIKE: Pick<
   matCap: 0.9,
   labelY: 268,
   fade: "a2p",
-  vb: VB_DEFAULT,
-  mech: true,
+  /* The artwork spans x 62-637 and y 8-356 of the 700x360 canvas, plus 12 units of padding */
+  vb: [50, -4, 600, 368],
 };
 
 /* Units without a drawing */
@@ -125,7 +125,7 @@ export const VARIANTS: { [key: string]: VariantGeo } = {
   ht: {
     name: "AMS HT",
     base: "amshtClean",
-    centers: [114.04],
+    centers: [96],
     spW: 111,
     spH: 292,
     spY: 24,
@@ -134,10 +134,9 @@ export const VARIANTS: { [key: string]: VariantGeo } = {
     matCap: 0.9,
     labelY: 265,
     fade: "none",
-    /* The viewBox is larger than the canvas so that, after uniform scaling, the spool is drawn
-       at the same height as on AMS / AMS 2 PRO. The side margins follow from the narrower panel
-       rather than from cropping. */
-    vb: [237.96, -30.1, 223.1, 419.7],
+    /* The artwork spans x 268-434 and y 8-352 of the 700x360 canvas; the viewBox adds 12 units of
+       padding on every side so the gap is even all round */
+    vb: [256, -4, 190, 368],
     lcd: true,
     /* Past the cover / silver buckle the lower part of the spool is fully occluded */
     clipY: 168,
@@ -146,13 +145,13 @@ export const VARIANTS: { [key: string]: VariantGeo } = {
     bandTop: 163,
     bandBot: 184,
     lcdFields: [
-      { key: "hum", label: "Humidity", x: 85.04, lx: 85.04 },
-      { key: "temp", label: "Temperature", x: 141.04, lx: 141.04 },
+      { key: "hum", label: "Humidity", x: 61, lx: 61 },
+      { key: "temp", label: "Temperature", x: 129, lx: 129 },
     ],
     lcdLabelY: 205,
     lcdValueY: 224,
-    lcdLabelFont: 8,
-    lcdValueFont: 14,
+    lcdLabelFont: 12,
+    lcdValueFont: 18,
   },
   lite: { ...UNSUPPORTED_GEO, name: "AMS Lite" },
 };
@@ -181,7 +180,7 @@ export function variantFromModel(model: string): string {
   return "ams2pro";
 }
 
-export const rackSlotCount = (variant: string): number =>
+export const ams3h3pSlotCount = (variant: string): number =>
   variant === "ams3p" ? 7 : variant === "ams3h" ? 9 : 0;
 
 export function isBlankColor(c: any): boolean {

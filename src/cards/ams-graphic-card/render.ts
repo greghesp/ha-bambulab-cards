@@ -31,7 +31,7 @@ function gradientStops(): string {
 }
 
 /* A single spool: flange -> filament band (with hatching) -> remaining-percentage chip */
-function spoolSvg(cx: number, s: Slot, geo: VariantGeo): string {
+function spoolSvg(cx: number, s: Slot, geo: VariantGeo, showRemaining: boolean): string {
   const { spW, spH, spY, flangeFrac, bandCY, matCap } = geo;
   const x0 = cx - spW / 2;
   const x1 = cx + spW / 2;
@@ -55,7 +55,7 @@ function spoolSvg(cx: number, s: Slot, geo: VariantGeo): string {
   o += `<rect x="${f(rx0)}" y="${f(by)}" width="${f(rw)}" height="${f(bh)}" fill="${esc(s.color)}"/>`;
   o += `<rect x="${f(rx0)}" y="${f(by)}" width="${f(rw)}" height="${f(bh)}" fill="url(#a2p-hatch)"/>`;
 
-  if (!s.empty && s.remain > 0) {
+  if (showRemaining && !s.empty && s.remain > 0) {
     const txt = `${Math.round(s.remain)}%`;
     const bcx = rx0 + rw / 2;
     let bcy = by + bh / 2;
@@ -136,7 +136,7 @@ export interface RenderOpts {
   showLabels: boolean;
   labelMode: string;
   showEmptyLabel: boolean;
-  emptyLabels: string[]; // text drawn on each slot when empty (only when showEmptyLabel is on)
+  showRemaining: boolean;  emptyLabels: string[]; // text drawn on each slot when empty (only when showEmptyLabel is on)
   hum: string;
   temp: string;
 }
@@ -147,7 +147,7 @@ export function renderSvg(o: RenderOpts): string {
   const baseSrc = BASE_IMAGES[geo.base];
 
   let svg =
-    `<svg class="art" viewBox="${vbx} ${vby} ${vbw} ${vbh}" preserveAspectRatio="xMidYMid meet"` +
+    `<svg class="art${geo.lcd ? " ht" : ""}" viewBox="${vbx} ${vby} ${vbw} ${vbh}" preserveAspectRatio="xMidYMid meet"` +
     ` xmlns="${SVG_NS}" aria-label="${esc(geo.name)} spool status">`;
 
   svg += "<defs>";
@@ -175,7 +175,7 @@ export function renderSvg(o: RenderOpts): string {
   else if (geo.clipY != null) svg += '<g clip-path="url(#a2p-clip)">';
   else svg += "<g>";
   slots.forEach((s, i) => {
-    if (!s.empty && geo.centers[i] != null) svg += spoolSvg(geo.centers[i] + vbx, s, geo);
+    if (!s.empty && geo.centers[i] != null) svg += spoolSvg(geo.centers[i] + vbx, s, geo, o.showRemaining);
   });
   svg += "</g>";
 

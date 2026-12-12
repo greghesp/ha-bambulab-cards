@@ -1,5 +1,5 @@
 import { SPOOL_CARD_EDITOR_NAME } from "./const";
-import { MANUFACTURER, AMS_MODELS_WITH_EXTERNAL_SPOOL, RACK_AMS_TRAYS } from "../../const";
+import { MANUFACTURER, AMS_MODELS_WITH_EXTERNAL_SPOOL, AMS_3H_3P_TRAYS } from "../../const";
 import { state } from "lit/decorators.js";
 import { customElement } from "../../utils/custom-element";
 import { LitElement, html } from "lit";
@@ -52,9 +52,19 @@ export class SpoolCardEditor extends LitElement {
       default: 1,
     },
     {
-      name: "show_type",
-      label: "Show Filament Types",
-      selector: { boolean: true } },
+      name: "spool_label",
+      label: "Spool label",
+      selector: {
+        select: {
+          mode: "list",
+          options: [
+            { label: "Off", value: "none" },
+            { label: "Filament type", value: "type" },
+            { label: "Filament name", value: "name" },
+          ],
+        },
+      },
+    },
     {
       name: "spool_anim_reflection",
       label: "Active spool animation: Light Reflection",
@@ -70,14 +80,24 @@ export class SpoolCardEditor extends LitElement {
   ]);
 
   render() {
-    const trays = RACK_AMS_TRAYS[this.hass?.devices?.[this._config?.spool]?.model] ?? 4;
+    const trays = AMS_3H_3P_TRAYS[this.hass?.devices?.[this._config?.spool]?.model] ?? 4;
     const schema = this._schema(this._config?.show_info_bar, trays);
     
     return html`
       <div>
         <ha-form
           .hass=${this.hass}
-          .data=${this._config}
+          .data=${{
+            ...this._config,
+            spool_label:
+              this._config?.label_mode === "none"
+                ? "none"
+                : this._config?.label_mode === "type" || this._config?.label_mode === "name"
+                  ? this._config.label_mode
+                  : this._config?.show_type
+                    ? "name"
+                    : "none",
+          }}
           .schema=${schema}
           .computeLabel=${(s) => s.label}
           @value-changed=${this._valueChange}
@@ -87,13 +107,18 @@ export class SpoolCardEditor extends LitElement {
   }
 
   private _valueChange(ev: CustomEvent): void {
-    let config = ev.detail.value;
+    const { spool_label, ...config } = ev.detail.value;
+    const nextConfig = {
+      ...config,
+      show_type: spool_label !== "none",
+      ...(spool_label === "none" ? {} : { label_mode: spool_label }),
+    };
 
     const event = new Event("config-changed", {
       bubbles: true,
       composed: true,
     });
-    event["detail"] = { config };
+    event["detail"] = { config: nextConfig };
     this.dispatchEvent(event);
   }
 }

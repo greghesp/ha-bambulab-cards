@@ -27,7 +27,7 @@ export class SpoolCard extends LitElement {
   @property() public _spool;
   @property() public states;
   @property() public _spoolEntityId;
-  @property() public _showType;
+  @property() public _labelMode: "type" | "name" | "none" = "none";
   @property() public _spoolAnimReflection;
   @property() public _spoolAnimWiggle;
 
@@ -37,7 +37,7 @@ export class SpoolCard extends LitElement {
   private _tray: Number = 1;
 
   public getLayoutOptions() {
-    var rows = this._showType ? 3 : 2;
+    var rows = this._labelMode !== "none" ? 3 : 2;
     if (this._showInfoBar.active) {
       rows++;
     }
@@ -66,7 +66,11 @@ export class SpoolCard extends LitElement {
     }
     this._spool = config.spool;
     this._tray = config.tray ?? 1;
-    this._showType = config.show_type;
+    this._labelMode = ["type", "name", "none"].includes(config.label_mode)
+      ? config.label_mode
+      : config.show_type
+        ? "name"
+        : "none";
     this._spoolAnimReflection = (config.spool_anim_reflection == undefined) ? true : config.spool_anim_reflection;
     this._spoolAnimWiggle = (config.spool_anim_wiggle == undefined) ? true : config.spool_anim_wiggle;
 
@@ -90,7 +94,8 @@ export class SpoolCard extends LitElement {
               <ha-bambulab-spool
                 .key="${this._spoolEntityId}"
                 .entity_id="${this._spoolEntityId}"
-                .show_type=${this._showType}
+                .show_type=${this._labelMode !== "none"}
+                .type_display_mode=${this._labelMode === "type" ? "type" : "name"}
                 .spool_anim_reflection=${this._spoolAnimReflection}
                 .spool_anim_wiggle=${this._spoolAnimWiggle}
               ></ha-bambulab-spool>

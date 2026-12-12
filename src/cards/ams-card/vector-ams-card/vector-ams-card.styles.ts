@@ -38,6 +38,7 @@ export default css`
 
   .ha-bambulab-vector-ams-card {
     align-items: center;
+    box-sizing: border-box;
     height: 100%;
     display: flex;
     flex-direction: column;
@@ -76,13 +77,5 @@ export default css`
     width: 100%;
     gap: 5px;
     box-sizing: border-box;
-  }
-
-  /* Which nozzle this AMS feeds (printers with two nozzles), in a row above the spools */
-  .nozzle-row {
-    display: flex;
-    justify-content: flex-end;
-    flex: none;
-    padding: 0 4px 4px;
   }
 `;

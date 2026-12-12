@@ -30,12 +30,16 @@ function positiveInt(value: unknown): number | null {
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
-/** The zone number of a zone sensor: its zone attribute, else zone_id + 1. */
-function zoneNumber(attributes: any): number | null {
+/** Resolve a zone from live attributes first, then stable entity metadata. */
+function zoneNumber(entity: Entity, attributes: any): number | null {
   const zone = positiveInt(attributes?.zone);
   if (zone !== null) return zone;
   const zoneId = Number(attributes?.zone_id);
-  return Number.isInteger(zoneId) && zoneId >= 0 ? zoneId + 1 : null;
+  if (Number.isInteger(zoneId) && zoneId >= 0) return zoneId + 1;
+  const placeholderZone = positiveInt(entity.translation_placeholders?.zone_number);
+  if (placeholderZone !== null) return placeholderZone;
+  const uniqueIdZone = String(entity.unique_id || "").match(/_zone_(\d+)_(?:temp|humidity_raw)$/);
+  return uniqueIdZone ? positiveInt(uniqueIdZone[1]) : null;
 }
 
 /** The device's drying zones in zone order; empty for an AMS without zones. */
@@ -50,7 +54,7 @@ export function findAmsZones(hass: any, deviceId: string): AmsZone[] {
     const sensor = sensorKeys.find((k) => ZONE_SENSORS[k] === entity.translation_key);
     if (!sensor) continue;
     const attributes = hass.states?.[entity.entity_id]?.attributes;
-    const zone = zoneNumber(attributes);
+    const zone = zoneNumber(entity, attributes);
     if (zone === null) {
       if (sensor === "dryingTime") dryingTime = entity;
       continue;
@@ -89,7 +93,7 @@ export function findDryBoxZone(zones: AmsZone[]): AmsZone | undefined {
     : undefined;
 }
 
-export interface RackAmsLayout<T> {
+export interface Ams3h3pLayout<T> {
   back: T[];
   dryBox?: { zone: AmsZone; spools: T[] };
   front: T[];
@@ -103,7 +107,7 @@ export interface RackAmsLayout<T> {
 export function layoutAms3h<T>(
   trays: { tray: number; spool: T }[],
   dryBox: AmsZone
-): RackAmsLayout<T> {
+): Ams3h3pLayout<T> {
   const inBox = trays.filter((t) => dryBox.slots.includes(t.tray));
   const rest = trays.filter((t) => !dryBox.slots.includes(t.tray));
   return {
@@ -113,19 +117,19 @@ export function layoutAms3h<T>(
   };
 }
 
-/** The rack layout for an AMS 3H (needs its dry box zone) or AMS 3P; undefined if neither. */
-export function layoutRackAms<T>(
+/** The layout for an AMS 3H (needs its dry box zone) or AMS 3P; undefined if neither. */
+export function layoutAms3h3p<T>(
   model: string | undefined,
   trays: { tray: number; spool: T }[],
   zones: AmsZone[]
-): RackAmsLayout<T> | undefined {
+): Ams3h3pLayout<T> | undefined {
   if (model === AMS_3P_MODEL) return layoutAms3p(trays);
   const dryBox = findDryBoxZone(zones);
   return dryBox ? layoutAms3h(trays, dryBox) : undefined;
 }
 
 /** Splits trays into the AMS 3P rows: trays 2, 4 and 6 in back and 1, 3, 5 and 7 in front. */
-export function layoutAms3p<T>(trays: { tray: number; spool: T }[]): RackAmsLayout<T> {
+export function layoutAms3p<T>(trays: { tray: number; spool: T }[]): Ams3h3pLayout<T> {
   return {
     back: trays.filter((t) => t.tray % 2 === 0).map((t) => t.spool),
     front: trays.filter((t) => t.tray % 2 === 1).map((t) => t.spool),

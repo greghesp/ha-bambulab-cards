@@ -30,7 +30,7 @@ interface Rect {
   h: number;
 }
 
-export interface RackPhotoGeo {
+export interface Ams3h3pPhotoGeo {
   w: number;
   h: number;
   body: { href: string; w: number; h: number };
@@ -59,7 +59,7 @@ export interface RackPhotoGeo {
   tools: { y: number; x0: number; step: number; w: number };
 }
 
-export const RACK_PHOTO: { [variant: string]: RackPhotoGeo } = {
+export const AMS3H3P_PHOTO: { [variant: string]: Ams3h3pPhotoGeo } = {
   ams3h: {
     w: 874,
     h: 702,
@@ -252,10 +252,10 @@ function reading(x: number, y: number, r: PhotoReading): string {
   );
 }
 
-/* One print tool from the hotend rack, over the PTFE tubes: the filament colour it holds (a
+/* One print tool from the hotend unit, over the PTFE tubes: the filament colour it holds (a
    dashed bar when it holds none), its number and nozzle size. The tool on the toolhead is
    outlined. */
-function tool(t: PhotoTool, g: RackPhotoGeo["tools"]): string {
+function tool(t: PhotoTool, g: Ams3h3pPhotoGeo["tools"]): string {
   const x = g.x0 + (t.number - 1) * g.step,
     cx = x + g.w / 2,
     y = g.y;
@@ -305,7 +305,7 @@ export const PHOTO_STYLES = `
   @media(prefers-reduced-motion:reduce){.a3p .drying-frame,.a3p .reading.dry.drying rect{animation:none}}
 `;
 
-export function renderRackPhoto(g: RackPhotoGeo, o: PhotoOptions, inUse: string): string {
+export function renderAms3h3pPhoto(g: Ams3h3pPhotoGeo, o: PhotoOptions, inUse: string): string {
   const bySlot = new Map(o.slots.map((s) => [s.number, s]));
   const known = (s: PhotoSlot) => s.remainKnown && !s.empty && !s.offline;
   const glassBand = ([y0, y1]: [number, number]) =>

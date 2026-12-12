@@ -26,7 +26,7 @@ export class InfoBar extends LitElement {
   private _resizeObserver?: ResizeObserver;
 
   firstUpdated() {
-    const infoSlots = this.renderRoot.querySelector(".extra-info");
+    const infoSlots = this.renderRoot.querySelector(".info-slots");
     this._resizeObserver = new ResizeObserver(() => this._checkWidth());
     if (infoSlots) {
       this._resizeObserver.observe(infoSlots);
@@ -43,9 +43,10 @@ export class InfoBar extends LitElement {
   }
 
   private _checkWidth() {
-    const infoSlots = this.renderRoot.querySelector(".extra-info");
+    const infoSlots = this.renderRoot.querySelector(".info-slots");
     if (infoSlots) {
-      this._showIcons = infoSlots.clientWidth > 108;
+      const isAmsHtModel = this._entities?.spools?.length === 1;
+      this._showIcons = infoSlots.clientWidth > (isAmsHtModel ? 160 : 108);
     }
   }
 
@@ -109,55 +110,58 @@ export class InfoBar extends LitElement {
 
   /* The zones shown here. The AMS 3H's dry box shows its own readings above its spools. */
   #infoBarZones() {
-    const dryBoxZone = this._entities?.rackAmsLayout?.dryBox?.zone?.zone;
+    const dryBoxZone = this._entities?.ams3h3pLayout?.dryBox?.zone?.zone;
     return (this._entities?.zones ?? []).filter((zone) => zone.zone !== dryBoxZone);
   }
 
-  /* Which nozzle this AMS feeds, on printers with two. The AMS HT's card has no room for it
-     beside the readings, so the card shows it outside the info bar instead. */
+  /* Which nozzle this AMS feeds, on printers with two */
   #renderNozzle() {
-    if (!this._entities?.nozzle || this._entities.spools?.length === 1) return nothing;
+    if (!this._entities?.nozzle) return nothing;
     return html`<div class="info nozzle">
       <bambu-lab-nozzle-badge .hass=${this.hass} .entityId=${this._entities.nozzle}></bambu-lab-nozzle-badge>
     </div>`;
   }
 
   render() {
+    if (this._entities?.type === "AMS 3P" || this._entities?.ams3h3pLayout?.dryBox) {
+      const title = this._infoBar.title;
+      if (typeof title !== "string" || !title.trim()) return nothing;
+      return html`<div class="extra-info ams3h3p-title">
+        <div class="title">${title}</div>
+      </div>`;
+    }
+
     if (!this._infoBar.active) return nothing;
 
     // The AMS HT's card is usually too narrow for the title beside the readings, so there it moves
     // to a line of its own above them
     const isAmsHtModel = this._entities?.spools?.length === 1;
+    const showTitle = this._infoBar.showTitle !== false;
+    const showTemperature = this._infoBar.temperature !== false && this._entities?.temperature;
+    const showHumidity = this._infoBar.humidity !== false && this._entities?.humidity;
+    const showNozzle = this._infoBar.nozzle !== false;
+    if (isAmsHtModel && !(showTitle && this.#hasTitle()) && !showTemperature && !showHumidity && !(showNozzle && this._entities?.nozzle)) return nothing;
 
     if (this.#infoBarZones().length) {
       return html`
         <div class="extra-info">
-          <div class="title zones-title">${this._infoBar.title}</div>
-          <div class="info-slots zones">${this.#renderNozzle()}${this.#renderZones()}</div>
+          <div class="title zones-title">${showTitle ? this._infoBar.title : nothing}</div>
+          <div class="info-slots zones">${showNozzle ? this.#renderNozzle() : nothing}${this.#renderZones()}</div>
         </div>
       `;
     }
 
     return html`
       <div class="extra-info ${isAmsHtModel ? "ht" : ""}">
-        ${isAmsHtModel ? this.#renderHtTitle() : html`<div class="title">${this._infoBar.title}</div>`}
+        ${isAmsHtModel
+          ? showTitle ? this.#renderHtTitle() : nothing
+          : html`<div class="title">${showTitle ? this._infoBar.title : nothing}</div>`}
+        ${isAmsHtModel && showNozzle ? this.#renderNozzle() : nothing}
         <div class="info-slots">
-          ${this.#renderNozzle()}
-          ${this._entities?.humidity
-            ? html`<div class="info" @click="${() => helpers.showEntityMoreInfo(this, this._entities.humidity)}">
-                ${this._showIcons
-                  ? html`<span>
-                           <ha-icon icon="mdi:water" style="color: ${this.getHumidityColor()}" />
-                         </span>`
-                  : nothing}
-                <span>
-                  ${this.hass.formatEntityState(this.hass.states[this._entities.humidity.entity_id])}
-                </span>
-              </div>`
-            : nothing}
-          ${this._entities?.temperature
+          ${!isAmsHtModel && showNozzle ? this.#renderNozzle() : nothing}
+          ${showTemperature
             ? html`<div class="info" @click="${() => helpers.showEntityMoreInfo(this, this._entities.temperature)}">
-                ${this._showIcons
+                ${this._showIcons && !isAmsHtModel
                   ? html`<span>
                            <ha-icon icon="mdi:thermometer" style="color: ${this.getTemperatureColor()}" />
                          </span>`
@@ -167,10 +171,26 @@ export class InfoBar extends LitElement {
                 </span>
               </div>`
             : nothing}
+          ${showHumidity
+            ? html`<div class="info" @click="${() => helpers.showEntityMoreInfo(this, this._entities.humidity)}">
+                ${this._showIcons && !isAmsHtModel
+                  ? html`<span>
+                           <ha-icon icon="mdi:water" style="color: ${this.getHumidityColor()}" />
+                         </span>`
+                  : nothing}
+                <span>
+                  ${this.hass.formatEntityState(this.hass.states[this._entities.humidity.entity_id])}
+                </span>
+              </div>`
+            : nothing}
           ${!isAmsHtModel ? this.#renderDryingTime() : nothing}
         </div>
       </div>
     `;
+  }
+
+  #hasTitle() {
+    return typeof this._infoBar.title === "string" && !!this._infoBar.title.trim();
   }
 
   /* The AMS HT's title. Left out when blank so it doesn't take a line from the readings. */

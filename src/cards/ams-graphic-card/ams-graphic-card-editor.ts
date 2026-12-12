@@ -1,11 +1,13 @@
 import { html, LitElement } from "lit";
 import { state } from "lit/decorators.js";
 import { customElement } from "../../utils/custom-element";
-import { amsDeviceModel, variantFromModel, rackSlotCount } from "./geo";
+import { amsDeviceModel, variantFromModel, ams3h3pSlotCount } from "./geo";
 import memoizeOne from "memoize-one";
 
 import { AMS_LITE_MODEL, AMS_MODELS, MANUFACTURER } from "../../const";
 import { AMS_GRAPHIC_CARD_EDITOR_NAME } from "./const";
+import { resolveInfoOptions } from "../../utils/info-options";
+import { findConnectedNozzleEntity } from "../shared-components/nozzle-badge/nozzle-badge";
 
 /* The AMS 3H and AMS 3P use vector geometry; only AMS Lite lacks a supported view. */
 const AMS_FILTER = AMS_MODELS.filter((m) => m !== AMS_LITE_MODEL).map((model) => ({
@@ -18,133 +20,152 @@ export class AmsGraphicCardEditor extends LitElement {
   @state() private _config?: any;
   @state() private hass: any;
 
+  // The graphic card's AMS HT picture shows the readings itself
+  protected _readingsOnArt = true;
+
   public setConfig(config: any): void {
     this._config = config;
   }
 
+  private _spoolLabelValue(): string {
+    if (this._config?.show_labels === false || this._config?.label_mode === "none") return "none";
+    return this._config?.label_mode === "name" ? "name" : "type";
+  }
+
   private _schema = memoizeOne(
-    (showTitle: boolean, showLabels: boolean, slotCount: number): any[] => [
+    (
+      showLabels: boolean,
+      slotCount: number,
+      hideReadings: boolean,
+      dualNozzle: boolean,
+    ): any[] => [
       {
         name: "ams",
         label: "AMS",
         selector: { device: { filter: AMS_FILTER } },
       },
       {
-        name: "show_info_bar",
-        label: "Show info bar",
-        selector: { boolean: {} },
+        name: "subtitle",
+        label: "Title",
+        selector: { text: {} },
       },
-      ...(!slotCount
+      ...(dualNozzle
         ? [
             {
-              name: "show_title",
-              label: "Show title",
+              name: "show_nozzle",
+              label: "Show nozzle",
               selector: { boolean: {} },
             },
           ]
         : []),
-      ...(!slotCount && showTitle
-        ? [
+      ...(slotCount || hideReadings
+        ? []
+        : [
             {
-              name: "subtitle",
-              label: "Title",
-              selector: { text: {} },
+              name: "show_temperature",
+              label: "Show temperature",
+              selector: { boolean: {} },
             },
-          ]
-        : []),
+            {
+              name: "show_humidity",
+              label: "Show humidity",
+              selector: { boolean: {} },
+            },
+          ]),
       {
-        name: "custom_temperature",
-        label: "Custom temperature sensor",
-        selector: { entity: { domain: "sensor" } },
-      },
-      {
-        name: "custom_humidity",
-        label: "Custom humidity sensor",
-        selector: { entity: { domain: "sensor" } },
-      },
-      {
-        name: "show_labels",
-        label: "Show filament labels",
+        name: "show_remaining",
+        label: "Show remaining percentage",
         selector: { boolean: {} },
+      },
+      {
+        name: "spool_label",
+        label: "Spool label",
+        selector: {
+          select: {
+            mode: "list",
+            options: [
+              { label: "Off", value: "none" },
+              { label: "Filament type", value: "type" },
+              { label: "Filament name", value: "name" },
+            ],
+          },
+        },
       },
       ...(!slotCount && showLabels
         ? [
             {
-              name: "label_mode",
-              label: "Label content",
-              selector: {
-                select: {
-                  options: [
-                    { label: "Filament type (e.g. PLA)", value: "type" },
-                    { label: "Spool name", value: "name" },
-                  ],
-                },
-              },
-            },
-            {
               name: "show_empty_label",
               label: "Show label on empty slots",
               selector: { boolean: {} },
             },
           ]
         : []),
-      ...(slotCount
+      ...(slotCount && showLabels
         ? [
             {
-              name: "active_tray_entity",
-              label: "Active tray sensor",
-              selector: { entity: { domain: "sensor" } },
-            },
-            ...([] as any[]).concat(
-              ...[1, 2].map((zone) =>
-                ["temperature", "humidity"].map((key) => ({
-                  name: `zone_${zone}_${key}_entity`,
-                  label: `${slotCount === 7 ? `Zone ${zone}` : zone === 1 ? "Right drying zone" : "Left chamber"}: ${key}`,
-                  selector: { entity: { domain: "sensor" } },
-                }))
-              )
-            ),
-            {
-              name: "ams3h_style",
-              label: "Style",
-              selector: {
-                select: {
-                  mode: "dropdown",
-                  options: [
-                    { value: "photo", label: "Photo" },
-                    { value: "classic", label: "Classic (drawn)" },
-                  ],
-                },
-              },
-            },
-            {
-              name: "ams3h_trays",
-              label: `Slots 1–${slotCount} (use an empty string for automatic matching)`,
-              selector: { object: {} },
-            },
-            {
               name: "show_empty_label",
               label: "Show label on empty slots",
               selector: { boolean: {} },
             },
           ]
         : []),
+      {
+        name: "custom_entities",
+        type: "expandable",
+        title: "Custom entities",
+        expanded: false,
+        flatten: true,
+        schema: [
+          {
+            name: "custom_temperature",
+            label: "Custom temperature sensor",
+            selector: { entity: { domain: "sensor" } },
+          },
+          {
+            name: "custom_humidity",
+            label: "Custom humidity sensor",
+            selector: { entity: { domain: "sensor" } },
+          },
+          ...(slotCount
+            ? [
+                ...([] as any[]).concat(
+                  ...[1, 2].map((zone) =>
+                    ["temperature", "humidity"].map((key) => ({
+                      name: `zone_${zone}_${key}_entity`,
+                      label: `${slotCount === 7 ? `Zone ${zone}` : zone === 1 ? "Right drying zone" : "Left chamber"}: ${key}`,
+                      selector: { entity: { domain: "sensor" } },
+                    }))
+                  )
+                ),
+              ]
+            : []),
+        ],
+      },
     ]
   );
 
   protected render() {
+    const variantKey = variantFromModel(amsDeviceModel(this.hass?.devices?.[this._config?.ams], this.hass));
+    const slotCount = ams3h3pSlotCount(variantKey);
+    const show = resolveInfoOptions(this._config, variantKey === "ht", true, this._readingsOnArt);
+    const formData = {
+      ...this._config,
+      show_nozzle: show.nozzle,
+      show_temperature: show.temperature,
+      show_humidity: show.humidity,
+      show_remaining: this._config?.show_remaining !== false,
+    };
     const schema = this._schema(
-      this._config?.show_title !== false,
       this._config?.show_labels !== false,
-      rackSlotCount(
-        variantFromModel(amsDeviceModel(this.hass?.devices?.[this._config?.ams], this.hass))
-      )
+      slotCount,
+      this._readingsOnArt && variantKey === "ht",
+      !!findConnectedNozzleEntity(this.hass, this._config?.ams)
     );
 
     return html`
       <ha-form
         .hass=${this.hass}
-        .data=${this._config}
+        .data=${{ ...formData, spool_label: this._spoolLabelValue() }}
         .schema=${schema}
         .computeLabel=${(s: any) => s.label}
         @value-changed=${this._valueChange}
@@ -153,11 +174,18 @@ export class AmsGraphicCardEditor extends LitElement {
   }
 
   private _valueChange(ev: CustomEvent): void {
+    let config = (ev as any).detail.value;
+    const { spool_label, show_info_bar, ...existingConfig } = config;
+    config = {
+      ...existingConfig,
+      show_labels: spool_label !== "none",
+      ...(spool_label === "none" ? {} : { label_mode: spool_label }),
+    };
     const event = new Event("config-changed", {
       bubbles: true,
       composed: true,
     });
-    (event as any).detail = { config: (ev as any).detail.value };
+    (event as any).detail = { config };
     this.dispatchEvent(event);
   }
 }

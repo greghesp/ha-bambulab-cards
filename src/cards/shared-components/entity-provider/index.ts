@@ -32,12 +32,12 @@ const ENTITIES: string[] = [
   "image|p1p_camera",
   "mqtt_connection_mode",
   "mqtt_encryption",
-  "model_download_percentage", // Node red does not have
+  "model_download_percentage",
   "nozzle_temp",
   "part_fan",
   "part_fan_speed",
   "pause",
-  "pick_image", // Node red does not have
+  "pick_image",
   "power",
   "p1s_upgrade_installed",
   "print_progress",
@@ -48,7 +48,7 @@ const ENTITIES: string[] = [
   "resume",
   "right_aux_fan",
   "right_aux_fan_speed",
-  "skipped_objects", // Node red does not have
+  "skipped_objects",
   "speed_profile", // Sensor
   "stage",
   "stop",
@@ -58,26 +58,6 @@ const ENTITIES: string[] = [
   "target_nozzle_temperature",
   "total_layers",
 ];
-
-const NODEREDENTITIES: { [key: string]: string } = {
-  bed_target_temperature: "target_bed_temp",
-  bed_temperature: "bed_temp",
-  "^fan.*big_fan1$": "aux_fan",
-  "^fan.*big_fan2$": "chamber_fan",
-  chamber_temperature: "chamber_temp",
-  door: "door_open",
-  nozzle_target_temperature: "target_nozzle_temp",
-  nozzle_temperature: "nozzle_temp",
-  print_preview: "cover_image",
-  print_remaining_time: "remaining_time",
-  set_bed_temp: "target_bed_temperature",
-  set_nozzle_temp: "target_nozzle_temperature",
-  pause_print: "pause",
-  resume_print: "resume",
-  "^select.*_speed$": "printing_speed",
-  "^sensor.*_speed$": "speed_profile",
-  stop_print: "stop",
-};
 
 // Models whose fans the integration names as the printer does. The cards show them as the fans
 // they know.
@@ -130,16 +110,7 @@ export default class EntityProvider extends LitElement {
   }
 
   private _resolveDeviceEntities(): { [key: string]: helpers.Entity } {
-    const entityList = ENTITIES.concat(Object.keys(NODEREDENTITIES));
-    const entities = helpers.getBambuDeviceEntities(this._hass, this._device_id, entityList);
-
-    // Override the entity list with the Node-RED entities if configured.
-    for (const e in NODEREDENTITIES) {
-      const target = NODEREDENTITIES[e];
-      if (entities[e]) {
-        entities[target] = entities[e];
-      }
-    }
+    const entities = helpers.getBambuDeviceEntities(this._hass, this._device_id, ENTITIES);
 
     const fanAliases = FAN_ALIASES[this._hass.devices?.[this._device_id!]?.model] ?? {};
     for (const [entity, alias] of Object.entries(fanAliases)) {

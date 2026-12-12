@@ -119,11 +119,12 @@ open it. The AMS 3H always uses the vector style.
 ```yaml
 type: custom:ha-bambulab-ams-card
 ams: <AMS device id>
-style: vector             # vector or graphic
 show_info_bar: true       # humidity and temperature bar
+show_nozzle_assignment: true # defaults on for X2D and H2C
 show_humidity_percentage: true   # false shows the 1 to 5 index instead
 subtitle: AMS 1
 show_type: true           # filament type on each spool
+filament_label: name      # name (full spool name) or type (e.g. PLA)
 spool_anim_reflection: true
 spool_anim_wiggle: true
 # Optional overrides
@@ -140,17 +141,16 @@ their corresponding PrintTools. The AMS 3P has trays 2, 4 and 6 in the
 back row and 1, 3, 5 and 7 in front. To use this layout, select an AMS
 that the integration identifies as an AMS 3P.
 
-The AMS 3H and AMS 3P are shown as a photo of the unit by default (cut from the H3C and
-P3C printer images), with the chamber and dry box readings and the printer's print tools
-(nozzle size, and the filament each one holds) along the bottom. The AMS 3P shows a dry box
-only when its optional dryer module reports two slots. Set `ams3h_style: classic` for the
-drawn version.
+The AMS 3H and AMS 3P are shown as a photo of the unit (cut from the H3C and P3C printer
+images), with the chamber and dry box readings and the printer's print tools (nozzle size,
+and the filament each one holds) along the bottom. The AMS 3P shows a dry box only when its
+optional dryer module reports two slots. Use the AMS Gauge card for circular spool gauges.
 
 ```yaml
 type: custom:ha-bambulab-ams-graphic-card
 ams: <AMS 3H or AMS 3P device id>
-ams3h_style: photo        # photo (default) or classic
 show_info_bar: true       # chamber and dry box readings
+show_nozzle_assignment: true # defaults on for X2D and H2C
 show_labels: true
 show_empty_label: false
 ```
@@ -161,10 +161,29 @@ show_empty_label: false
 type: custom:ha-bambulab-ams-graphic-card
 ams: <AMS device id>
 show_info_bar: true
-show_title: true
+show_nozzle_assignment: true # defaults on for X2D and H2C
 subtitle: AMS 2 Pro
 show_labels: true
 label_mode: type          # type (e.g. PLA) or name (spool name)
+show_empty_label: false
+custom_temperature: sensor.my_ams_temperature
+custom_humidity: sensor.my_ams_humidity
+```
+
+### AMS Gauge card
+
+Displays circular spool gauges for the AMS, AMS 2 Pro, AMS HT, AMS 3H and AMS 3P. The AMS
+and AMS 2 Pro show four gauges across the full card width. The AMS HT shows one gauge in a
+single quarter-width column. The AMS 3H and AMS 3P use their unit-specific layout, including
+the print tools and nozzle sizes beneath the gauges.
+
+```yaml
+type: custom:ha-bambulab-ams-gauge-card
+ams: <AMS device id>
+show_info_bar: true
+show_nozzle_assignment: true # defaults on for X2D and H2C
+show_labels: true         # false hides the spool labels
+label_mode: type          # type, name, or keep show_labels false for none
 show_empty_label: false
 custom_temperature: sensor.my_ams_temperature
 custom_humidity: sensor.my_ams_humidity
@@ -183,6 +202,7 @@ tray: 1                   # 1 to 4 for an AMS, 1 to 9 for an AMS 3H
 show_info_bar: true
 subtitle: External spool
 show_type: true
+label_mode: type          # type, name, or set show_type false for none
 spool_anim_reflection: true
 spool_anim_wiggle: true
 ```

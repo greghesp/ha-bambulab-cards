@@ -150,8 +150,7 @@ export class AMSPopup extends LitElement {
   }
 
   #areControlsShown(): boolean {
-    // Node-RED has no services to call, and the printer rejects them all if it needs signed
-    // MQTT commands. hideControls is the print status card's hide_controls option.
+    // Controls require a Bambu entity and are hidden when signed MQTT commands are enabled.
     return (
       this.is_bambu_lab &&
       !this.hideControls &&

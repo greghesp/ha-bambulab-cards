@@ -1,29 +1,23 @@
-import * as helpers from "../../../utils/helpers";
 import { property } from "lit/decorators.js";
 import { customElement } from "../../../utils/custom-element";
-import { html, LitElement, nothing } from "lit";
+import { html, LitElement } from "lit";
 import styles from "./vector-ams-card.styles";
 import "../components/info-bar/info-bar";
-import "../../shared-components/nozzle-badge/nozzle-badge";
 import "../../shared-components/vector-ams/vector-ams";
-import { entitiesContext, hassContext, showInfoBarContext } from "../../../utils/context";
+import { entitiesContext } from "../../../utils/context";
 import { consume } from "@lit/context";
 
 @customElement("vector-ams-card")
 export class VectorAmsCard extends LitElement {
   @property() public showType;
+  @property() public filamentLabel: "name" | "type" = "name";
   @property() public spoolAnimReflection;
   @property() public spoolAnimWiggle;
+  @property() public showRemaining = true;
   @property() public customRemaining: { [entity_id: string]: string } = {};
 
   @consume({ context: entitiesContext, subscribe: true })
   private _entities;
-
-  @consume({ context: hassContext, subscribe: true })
-  private hass;
-
-  @consume({ context: showInfoBarContext, subscribe: true })
-  private _infoBar;
 
   static styles = styles;
 
@@ -41,35 +35,23 @@ export class VectorAmsCard extends LitElement {
     `;
   }
 
-  /* Which nozzle this AMS feeds, on printers with two. The info bar shows it when it's on
-     (unless this is the narrow AMS HT); otherwise it gets a row of its own above the spools,
-     which shrink to make room. */
-  #renderNozzleBadge() {
-    if (!this._entities?.nozzle) return nothing;
-    const isHt = this._entities.spools?.length === 1;
-    if (this._infoBar?.active && !isHt) return nothing;
-    return html`<div class="nozzle-row">
-      <bambu-lab-nozzle-badge
-        .hass=${this.hass}
-        .entityId=${this._entities.nozzle}
-      ></bambu-lab-nozzle-badge>
-    </div>`;
-  }
-
   render() {
-    if (this._entities?.rackAmsLayout) {
+    if (this._entities?.ams3h3pLayout) {
       return html`
         <ha-card class="ha-bambulab-vector-ams-card">
           <div class="v-wrapper">
             <info-bar></info-bar>
-            ${this.#renderNozzleBadge()}
             <div class="v-ams-container">
               <ha-bambulab-vector-ams
-                .layout=${this._entities.rackAmsLayout}
+                class="card-layout"
+                .layout=${this._entities.ams3h3pLayout}
+                .zones=${this._entities.zones}
                 .customRemaining=${this.customRemaining}
                 .showType=${this.showType}
+                .filamentLabel=${this.filamentLabel}
                 .spoolAnimReflection=${this.spoolAnimReflection}
                 .spoolAnimWiggle=${this.spoolAnimWiggle}
+                .showRemaining=${this.showRemaining}
               ></ha-bambulab-vector-ams>
             </div>
           </div>
@@ -90,8 +72,7 @@ export class VectorAmsCard extends LitElement {
     return html`
       <ha-card class="ha-bambulab-vector-ams-card">
         <div class="v-wrapper">
-          <info-bar></info-bar>
-          ${this.#renderNozzleBadge()}
+          <info-bar class=${spoolCount === 4 ? "four-spool" : ""}></info-bar>
           <div class="v-ams-container">
             <div class="v-spools-wrapper ${twoRows ? "two-rows" : ""}">
               ${this._entities?.spools?.map(
@@ -103,8 +84,10 @@ export class VectorAmsCard extends LitElement {
                     .remaining_entity=${this.customRemaining?.[spool.entity_id]}
                     .drying_entity=${dryingEntity}
                     .show_type=${this.showType}
+                    .type_display_mode=${this.filamentLabel}
                     .spool_anim_reflection=${this.spoolAnimReflection}
                     .spool_anim_wiggle=${this.spoolAnimWiggle}
+                    .show_remaining=${this.showRemaining}
                   ></ha-bambulab-spool>
                 `
               )}
