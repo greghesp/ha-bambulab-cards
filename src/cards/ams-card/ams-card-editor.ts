@@ -4,6 +4,8 @@ import { state } from "lit/decorators.js";
 import { customElement } from "../../utils/custom-element";
 import { LitElement, html, nothing } from "lit";
 import memoizeOne from "memoize-one";
+import { resolveInfoOptions } from "../../utils/info-options";
+import { findConnectedNozzleEntity } from "../shared-components/nozzle-badge/nozzle-badge";
 
 // https://www.home-assistant.io/docs/blueprint/selectors/#select-selector
 const filterCombinations = AMS_MODELS.map((model) => ({
@@ -23,10 +25,11 @@ export class AmsCardEditor extends LitElement {
   // The AMS 3H and AMS 3P have more than four trays
   private _schema = memoizeOne(
     (
-      showInfoBar: boolean,
+      showHumidity: boolean,
       ams3h3pTrays: number | undefined,
       isAms3h: boolean,
-      isAmsLite: boolean
+      isAmsLite: boolean,
+      dualNozzle: boolean
     ) => [
       {
         name: "ams",
@@ -46,15 +49,19 @@ export class AmsCardEditor extends LitElement {
             flatten: true,
             column_min_width: "100%",
             schema: [
+              { name: "subtitle", label: "Title", selector: { text: {} } },
+              ...(dualNozzle
+                ? [{ name: "show_nozzle", label: "Show nozzle", selector: { boolean: true } }]
+                : []),
               ...(ams3h3pTrays
                 ? []
-                : [{ name: "show_info_bar", label: "Show Info Bar", selector: { boolean: true } }]),
-              ...(showInfoBar
-                ? [{ name: "subtitle", label: "Title", selector: { text: {} } }]
-                : []),
+                : [
+                    { name: "show_temperature", label: "Show temperature", selector: { boolean: true } },
+                    { name: "show_humidity", label: "Show humidity", selector: { boolean: true } },
+                  ]),
             ],
           },
-          ...(showInfoBar
+          ...(showHumidity
             ? [
                 // The AMS Lite has no humidity sensor, and the AMS 3H already shows percentages
                 ...(isAms3h || isAmsLite
@@ -128,17 +135,18 @@ export class AmsCardEditor extends LitElement {
   render() {
     const model = this.hass?.devices?.[this._config?.ams]?.model;
     const ams3h3pTrays = AMS_3H_3P_TRAYS[model];
-    const showInfoBar = !!ams3h3pTrays || this._config?.show_info_bar !== false;
+    const show = resolveInfoOptions(this._config, model === "AMS HT");
     const spoolLabel = this._config?.show_type
       ? this._config?.filament_label === "type"
         ? "type"
         : "name"
       : "none";
     const schema = this._schema(
-      showInfoBar,
+      show.humidity,
       ams3h3pTrays,
       model === AMS_3H_MODEL,
-      model === AMS_LITE_MODEL
+      model === AMS_LITE_MODEL,
+      !!findConnectedNozzleEntity(this.hass, this._config?.ams)
     );
 
     return html`
@@ -146,7 +154,13 @@ export class AmsCardEditor extends LitElement {
         <ha-form
           style="--ha-space-6: 8px"
           .hass=${this.hass}
-          .data=${{ ...this._config, show_info_bar: showInfoBar, spool_label: spoolLabel }}
+          .data=${{
+            ...this._config,
+            show_nozzle: show.nozzle,
+            show_temperature: show.temperature,
+            show_humidity: show.humidity,
+            spool_label: spoolLabel,
+          }}
           .schema=${schema}
           .computeLabel=${(s) => s.label}
           @value-changed=${this._valueChange}
@@ -156,10 +170,9 @@ export class AmsCardEditor extends LitElement {
   }
 
   private _valueChange(ev: CustomEvent): void {
-    const { spool_label, ...config } = ev.detail.value;
+    const { spool_label, show_info_bar, ...config } = ev.detail.value;
     const nextConfig = {
       ...config,
-      ...(config.show_info_bar === false ? { subtitle: "" } : {}),
       show_type: spool_label !== "none",
       ...(spool_label === "none" ? {} : { filament_label: spool_label }),
     };

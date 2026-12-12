@@ -3,7 +3,9 @@ import { AmsGraphicCardEditor } from "../ams-graphic-card/ams-graphic-card-edito
 import { AMS_GAUGE_CARD_EDITOR_NAME } from "./const";
 
 @customElement(AMS_GAUGE_CARD_EDITOR_NAME)
-export class AmsGaugeCardEditor extends AmsGraphicCardEditor {}
+export class AmsGaugeCardEditor extends AmsGraphicCardEditor {
+  protected _readingsOnArt = false;
+}
 
 declare global {
   interface HTMLElementTagNameMap {

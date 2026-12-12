@@ -22,10 +22,18 @@ export default css`
     padding: 10px 14px 0;
   }
 
-  /* The AMS HT panel is narrow, so centring the values reads better; AMS / AMS 2 PRO keep the
-     title on the left and the values on the right */
+  /* The AMS HT panel is narrow, so the title gets a line of its own above the centred values;
+     AMS / AMS 2 PRO keep the title on the left and the values on the right */
   .head.center {
+    flex-direction: column;
     justify-content: center;
+    gap: 4px;
+    padding: 10px 8px 0;
+  }
+
+  .head.center .title {
+    max-width: 100%;
+    text-align: center;
   }
 
   .title {
@@ -45,7 +53,7 @@ export default css`
     flex: 0 0 auto;
   }
 
-  /* A one-column AMS HT can't fit the nozzle badge and both readings on one line */
+  /* The nozzle badge goes on its own line above the readings */
   .head.center .info {
     flex: 0 1 auto;
     flex-wrap: wrap;
@@ -53,6 +61,11 @@ export default css`
     gap: 4px 12px;
   }
 
+  .head.center .info bambu-lab-nozzle-badge {
+    display: flex;
+    flex: 0 0 100%;
+    justify-content: center;
+  }
   .info .chip {
     display: inline-flex;
     align-items: center;
@@ -81,8 +94,8 @@ export default css`
   }
 
   .art.ht {
-    width: 125%;
-    margin-left: -12.5%;
+    flex: none;
+    height: auto;
   }
 
   .notice {

@@ -7,6 +7,7 @@ import { unsafeSVG } from "lit/directives/unsafe-svg.js";
 import { AMS_MODELS, MANUFACTURER } from "../../const";
 import { registerCustomCard } from "../../utils/custom-cards";
 import { getBambuDeviceEntities, getEmptyTrayLabel } from "../../utils/helpers";
+import { resolveInfoOptions } from "../../utils/info-options";
 import styles from "./card.styles";
 import { AMS_GRAPHIC_CARD_NAME } from "./const";
 import {
@@ -55,6 +56,9 @@ export class AmsGraphicCard extends LitElement {
 
   private _popupEl?: HTMLElement;
 
+  // The graphic card's AMS HT picture shows the readings itself
+  protected _readingsOnArt = true;
+
   static styles = styles;
 
   public setConfig(config: any): void {
@@ -68,9 +72,7 @@ export class AmsGraphicCard extends LitElement {
       ams: "",
       custom_temperature: "",
       custom_humidity: "",
-      show_info_bar: true,
       subtitle: "",
-      show_title: true,
       show_labels: true,
       label_mode: config.show_labels === false ? "none" : "type",
       show_empty_label: false,
@@ -92,7 +94,7 @@ export class AmsGraphicCard extends LitElement {
 
   public getCardSize(): number {
     if (ams3h3pSlotCount(this._resolve().variantKey)) return 8;
-    return 4 + (this._config?.show_info_bar === false ? 0 : 1);
+    return 4 + (resolveInfoOptions(this._config, this._resolve().variantKey === "ht", true, this._readingsOnArt).any ? 1 : 0);
   }
 
   /* Match the graphic style of the integration's own AMS card: 4 rows (plus 1 for the info
@@ -106,6 +108,10 @@ export class AmsGraphicCard extends LitElement {
     if (ams3h3pSlotCount(this._resolve().variantKey))
       return { columns: "full", min_columns: 6, rows: "auto" };
     const layout = this.getLayoutOptions();
+    // The AMS HT's image keeps its own aspect ratio, so the card is only as tall as it needs to be
+    if (this._resolve().variantKey === "ht") {
+      return { columns: layout.grid_columns * 3, min_columns: layout.grid_min_columns * 3, rows: "auto" };
+    }
     // getLayoutOptions counts columns out of 4; getGridOptions counts out of 12
     return {
       columns: layout.grid_columns * 3,
@@ -266,17 +272,21 @@ export class AmsGraphicCard extends LitElement {
 
   protected _head(r: any): TemplateResult | typeof nothing {
     const cfg = this._config || {};
-    const showTitle = cfg.show_info_bar !== false && cfg.show_title !== false && !!cfg.subtitle;
+    const isHt = r.variantKey === "ht";
+    const show = resolveInfoOptions(cfg, isHt, true, this._readingsOnArt);
+    const showTitle = show.title;
     const chip = (e: string, icon: string, fallbackUnit: string) => {
-      const v = this._stateValue(e);
-      if (v === "") return nothing;
+      const raw = this._stateValue(e);
+      if (raw === "") return nothing;
+      // Whole numbers, as the AMS card shows them
+      const v = Number.isNaN(Number(raw)) ? raw : Math.floor(Number(raw));
       const u = this._unit(e) || fallbackUnit;
-      return html`<span class="chip">${unsafeSVG(icon)}<span class="val">${v}${u}</span></span>`;
+      return html`<span class="chip">${isHt ? nothing : unsafeSVG(icon)}<span class="val">${v}${u}</span></span>`;
     };
-    const t = cfg.show_info_bar === false ? nothing : chip(r.tempEntity, ICON_TEMP, "°C");
-    const h = cfg.show_info_bar === false ? nothing : chip(r.humEntity, ICON_HUM, "%");
+    const t = show.temperature ? chip(r.tempEntity, ICON_TEMP, "°C") : nothing;
+    const h = show.humidity ? chip(r.humEntity, ICON_HUM, "%") : nothing;
     // Which nozzle this AMS feeds, on printers with two.
-    const n = cfg.show_info_bar !== false &&
+    const n = show.nozzle &&
       connectedNozzleLabel(this._hass, r.nozzleEntity)
       ? html`<bambu-lab-nozzle-badge
           .hass=${this._hass}
@@ -301,7 +311,7 @@ export class AmsGraphicCard extends LitElement {
     if (specialSlotCount) {
       return html`<bambu-lab-ams3h-graphic
         ._hass=${this._hass}
-        ._config=${{ ...cfg, show_info_bar: true }}
+        ._config=${{ ...cfg, show_nozzle: resolveInfoOptions(cfg, false).nozzle }}
         .slotCount=${specialSlotCount}
         @ams3h-filament=${(e: CustomEvent) => this._openFilamentPopup(e.detail.entityId)}
       ></bambu-lab-ams3h-graphic>`;
@@ -331,7 +341,7 @@ export class AmsGraphicCard extends LitElement {
       showEmptyLabel: cfg.show_empty_label === true,
       emptyLabels: r.trays.map((id: string) => getEmptyTrayLabel(this._hass, id)),
       hum: hum === "" ? "--" : `${hum}${this._unit(r.humEntity) === "%" ? "%" : ""}`,
-      temp: temp === "" ? "--" : `${temp}°`,
+      temp: temp === "" ? "--" : `${Number.isNaN(Number(temp)) ? temp : Math.floor(Number(temp))}°`,
     });
 
     return html`<ha-card @click=${this._onCardClick}>${this._head(r)}${unsafeSVG(svg)}</ha-card>`;

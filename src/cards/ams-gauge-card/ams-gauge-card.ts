@@ -2,6 +2,7 @@ import { css, html, nothing, TemplateResult } from "lit";
 import { customElement } from "../../utils/custom-element";
 import { registerCustomCard } from "../../utils/custom-cards";
 import { getEmptyTrayLabel } from "../../utils/helpers";
+import { resolveInfoOptions } from "../../utils/info-options";
 import { unsafeSVG } from "lit/directives/unsafe-svg.js";
 import { renderSpoolGauge } from "../shared-components/spool/spool-gauge";
 import { ams3h3pSlotCount } from "../ams-graphic-card/geo";
@@ -20,19 +21,17 @@ registerCustomCard({
 export class AmsGaugeCard extends AmsGraphicCard {
   static styles = css`${graphicStyles}${gaugeStyles}`;
 
+  protected _readingsOnArt = false;
+
   #hasTitle(): boolean {
-    return (
-      this._config?.show_info_bar !== false &&
-      this._config?.show_title !== false &&
-      typeof this._config?.subtitle === "string" &&
-      !!this._config.subtitle.trim()
-    );
+    return resolveInfoOptions(this._config, false).title;
   }
 
   public getCardSize(): number {
-    return ams3h3pSlotCount(this._resolve().variantKey)
+    const variantKey = this._resolve().variantKey;
+    return ams3h3pSlotCount(variantKey)
       ? 5
-      : 3 + (this._config?.show_info_bar === false ? 0 : 1);
+      : 3 + (resolveInfoOptions(this._config, variantKey === "ht", true, false).any ? 1 : 0);
   }
 
   public getGridOptions() {
@@ -71,7 +70,7 @@ export class AmsGaugeCard extends AmsGraphicCard {
         ._hass=${this._hass}
         ._config=${{
           ...this._config,
-          show_info_bar: true,
+          show_nozzle: resolveInfoOptions(this._config, false).nozzle,
           show_title: this.#hasTitle(),
         }}
         .slotCount=${specialSlotCount}
@@ -123,7 +122,6 @@ export class AmsGaugeCard extends AmsGraphicCard {
       ?disabled=${!entityId}
     >
       <span class="gauge-visual">
-        <span class="gauge-number">${number}</span>
         <svg viewBox="0 0 120 120" aria-hidden="true">
           ${unsafeSVG(
             `<g transform="translate(60 60)">${renderSpoolGauge({

@@ -12,6 +12,7 @@ import "./vector-ams-card/vector-ams-card";
 import { AmsZone, findAmsZones, layoutAms3h3p } from "./zones";
 import { findConnectedNozzleEntity } from "../shared-components/nozzle-badge/nozzle-badge";
 import { entitiesContext, hassContext, showInfoBarContext } from "../../utils/context";
+import { resolveInfoOptions } from "../../utils/info-options";
 
 registerCustomCard({
   type: AMS_CARD_NAME,
@@ -69,6 +70,7 @@ export class AMS_CARD extends LitElement {
   private _showInfoBar: { [key: string]: any } = {};
 
   private _showHumidityPercentage = true;
+  private _config;
   private _customHumidity;
   private _customTemperature;
   @state() private _customRemaining: (string | undefined)[] = [];
@@ -136,14 +138,27 @@ export class AMS_CARD extends LitElement {
     };
   }
 
+  /* The AMS HT's options depend on the model, which is only known once the device is */
+  #updateInfoOptions() {
+    const show = resolveInfoOptions(this._config, this._device()?.model === "AMS HT");
+    Object.assign(this._showInfoBar, {
+      showTitle: show.title,
+      temperature: show.temperature,
+      humidity: show.humidity,
+      nozzle: show.nozzle,
+      active: show.any,
+    });
+  }
+
   setConfig(config) {
     if (!config.ams) {
       throw new Error("You need to select an AMS");
     }
 
     this._deviceId = config.ams;
+    this._config = config;
     this._showInfoBar["title"] = config.subtitle === "" ? nothing : config.subtitle;
-    this._showInfoBar["active"] = config.show_info_bar !== false;
+    this.#updateInfoOptions();
     this._showType = config.show_type ? true : false;
     this._filamentLabel = config.filament_label === "type" ? "type" : "name";
     this._spoolAnimReflection = (config.spool_anim_reflection == undefined) ? true : config.spool_anim_reflection;
@@ -223,6 +238,7 @@ export class AMS_CARD extends LitElement {
         // Which nozzle this AMS feeds, on printers with two
         nozzle: findConnectedNozzleEntity(hass, this._deviceId),
       };
+      this.#updateInfoOptions();
     }
 
     if (this._isAms3h3p()) {

@@ -6,6 +6,8 @@ import memoizeOne from "memoize-one";
 
 import { AMS_LITE_MODEL, AMS_MODELS, MANUFACTURER } from "../../const";
 import { AMS_GRAPHIC_CARD_EDITOR_NAME } from "./const";
+import { resolveInfoOptions } from "../../utils/info-options";
+import { findConnectedNozzleEntity } from "../shared-components/nozzle-badge/nozzle-badge";
 
 /* The AMS 3H and AMS 3P use vector geometry; only AMS Lite lacks a supported view. */
 const AMS_FILTER = AMS_MODELS.filter((m) => m !== AMS_LITE_MODEL).map((model) => ({
@@ -18,6 +20,9 @@ export class AmsGraphicCardEditor extends LitElement {
   @state() private _config?: any;
   @state() private hass: any;
 
+  // The graphic card's AMS HT picture shows the readings itself
+  protected _readingsOnArt = true;
+
   public setConfig(config: any): void {
     this._config = config;
   }
@@ -29,33 +34,44 @@ export class AmsGraphicCardEditor extends LitElement {
 
   private _schema = memoizeOne(
     (
-      showInfoBar: boolean,
       showLabels: boolean,
       slotCount: number,
+      hideReadings: boolean,
+      dualNozzle: boolean,
     ): any[] => [
       {
         name: "ams",
         label: "AMS",
         selector: { device: { filter: AMS_FILTER } },
       },
-      ...(slotCount
-        ? []
-        : [
-            {
-              name: "show_info_bar",
-              label: "Show info bar",
-              selector: { boolean: {} },
-            },
-          ]),
-      ...(showInfoBar
+      {
+        name: "subtitle",
+        label: "Title",
+        selector: { text: {} },
+      },
+      ...(dualNozzle
         ? [
             {
-              name: "subtitle",
-              label: "Show title",
-              selector: { text: {} },
+              name: "show_nozzle",
+              label: "Show nozzle",
+              selector: { boolean: {} },
             },
           ]
         : []),
+      ...(slotCount || hideReadings
+        ? []
+        : [
+            {
+              name: "show_temperature",
+              label: "Show temperature",
+              selector: { boolean: {} },
+            },
+            {
+              name: "show_humidity",
+              label: "Show humidity",
+              selector: { boolean: {} },
+            },
+          ]),
       {
         name: "spool_label",
         label: "Spool label",
@@ -124,15 +140,20 @@ export class AmsGraphicCardEditor extends LitElement {
   );
 
   protected render() {
-    const slotCount = ams3h3pSlotCount(
-      variantFromModel(amsDeviceModel(this.hass?.devices?.[this._config?.ams], this.hass))
-    );
-    const showInfoBar = slotCount > 0 || this._config?.show_info_bar !== false;
-    const formData = { ...this._config, show_info_bar: showInfoBar };
+    const variantKey = variantFromModel(amsDeviceModel(this.hass?.devices?.[this._config?.ams], this.hass));
+    const slotCount = ams3h3pSlotCount(variantKey);
+    const show = resolveInfoOptions(this._config, variantKey === "ht", true, this._readingsOnArt);
+    const formData = {
+      ...this._config,
+      show_nozzle: show.nozzle,
+      show_temperature: show.temperature,
+      show_humidity: show.humidity,
+    };
     const schema = this._schema(
-      showInfoBar,
       this._config?.show_labels !== false,
-      slotCount
+      slotCount,
+      this._readingsOnArt && variantKey === "ht",
+      !!findConnectedNozzleEntity(this.hass, this._config?.ams)
     );
 
     return html`
@@ -148,10 +169,7 @@ export class AmsGraphicCardEditor extends LitElement {
 
   private _valueChange(ev: CustomEvent): void {
     let config = (ev as any).detail.value;
-    if (config.subtitle !== this._config?.subtitle) {
-      config = { ...config, show_title: !!config.subtitle };
-    }
-    const { spool_label, ...existingConfig } = config;
+    const { spool_label, show_info_bar, ...existingConfig } = config;
     config = {
       ...existingConfig,
       show_labels: spool_label !== "none",

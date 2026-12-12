@@ -82,23 +82,6 @@ export default css`
     overflow: visible;
   }
 
-  .gauge-number {
-    position: absolute;
-    z-index: 1;
-    top: 3px;
-    left: 3px;
-    display: grid;
-    width: clamp(14px, 20%, 26px);
-    aspect-ratio: 1;
-    place-items: center;
-    border: 1px solid var(--divider-color, #666);
-    border-radius: 50%;
-    color: var(--primary-text-color);
-    background: var(--ha-card-background, var(--card-background-color, #242424));
-    font-size: 10px;
-    line-height: 1;
-  }
-
   .gauge-label {
     max-width: 100%;
     overflow: hidden;

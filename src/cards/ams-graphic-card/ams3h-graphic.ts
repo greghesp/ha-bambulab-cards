@@ -246,7 +246,7 @@ export class Ams3hGraphic extends LitElement {
     const titledBody = body
       .replace("</style>", `${titleStyle}</style>`)
       .replace("<ha-card>", `<ha-card>${titleMarkup}`);
-    return html`${unsafeHTML(titledBody)}${this._config.show_info_bar !== false ? this._renderNozzleBadge() : nothing}`;
+    return html`${unsafeHTML(titledBody)}${this._config.show_nozzle !== false ? this._renderNozzleBadge() : nothing}`;
   }
 
   /* Which nozzle this AMS feeds, on printers with two: top right, above the zone reading */
