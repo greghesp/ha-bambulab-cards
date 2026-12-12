@@ -1,7 +1,6 @@
 name: Frontend Build Check
 
 on:
-  push:
   pull_request:
 
 jobs:
