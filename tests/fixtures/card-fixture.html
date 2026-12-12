@@ -1,0 +1,223 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Card visual fixture</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: Arial, sans-serif;
+        background: #eceff1;
+        --card-background-color: #ffffff;
+        --ha-card-background: #ffffff;
+        --primary-text-color: #212121;
+        --secondary-text-color: #727272;
+        --primary-color: #03a9f4;
+        --divider-color: #e0e0e0;
+      }
+      body.dark {
+        color-scheme: dark;
+        background: #111318;
+        --card-background-color: #1c1c1c;
+        --ha-card-background: #1c1c1c;
+        --primary-text-color: #e1e1e1;
+        --secondary-text-color: #9b9b9b;
+        --primary-color: #03a9f4;
+        --divider-color: #383838;
+      }
+      body {
+        margin: 0;
+        padding: 24px;
+        min-height: 100vh;
+        box-sizing: border-box;
+      }
+      #card {
+        width: var(--card-width, 720px);
+        max-width: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="card"></div>
+    <script type="module">
+      await import("/dist/ha-bambulab-cards.js");
+
+      const params = new URLSearchParams(location.search);
+      const cardType = params.get("card") || "ams-graphic";
+      const dark = params.get("theme") === "dark";
+      document.body.classList.toggle("dark", dark);
+      document.documentElement.style.setProperty("--card-width", `${params.get("width") || 720}px`);
+
+      function entity(id, deviceId, translationKey, state, attributes = {}) {
+        return {
+          [id]: {
+            entity_id: id,
+            device_id: deviceId,
+            platform: "bambu_lab",
+            translation_key: translationKey,
+            labels: [],
+            name: id,
+          },
+        };
+      }
+
+      function state(id, value, attributes = {}) {
+        return [id, { entity_id: id, state: value, attributes: { friendly_name: id, ...attributes } }];
+      }
+
+      const devices = {
+        printer_x1c: {
+          id: "printer_x1c",
+          name: "Panda X1C",
+          name_by_user: "Panda X1C",
+          manufacturer: "Bambu Lab",
+          model: "X1C",
+          disabled_by: null,
+        },
+        ams_fixture: {
+          id: "ams_fixture",
+          name: "AMS Fixture",
+          name_by_user: "AMS Fixture",
+          manufacturer: "Bambu Lab",
+          model: "AMS 2 Pro",
+          disabled_by: null,
+        },
+      };
+
+      let hassEntities = {};
+      let hassStates = {};
+
+      function addEntity(id, deviceId, translationKey, value, attributes = {}) {
+        Object.assign(hassEntities, entity(id, deviceId, translationKey, value, attributes));
+        Object.assign(hassStates, Object.fromEntries([state(id, value, attributes)]));
+      }
+
+      addEntity("sensor.panda_nozzle_temperature", "printer_x1c", "nozzle_temp", "225", { unit_of_measurement: "°C", device_class: "temperature" });
+      addEntity("sensor.panda_target_nozzle_temperature", "printer_x1c", "target_nozzle_temp", "240", { unit_of_measurement: "°C", device_class: "temperature" });
+      addEntity("sensor.panda_bed_temperature", "printer_x1c", "bed_temp", "60", { unit_of_measurement: "°C", device_class: "temperature" });
+      addEntity("sensor.panda_target_bed_temperature", "printer_x1c", "target_bed_temp", "65", { unit_of_measurement: "°C", device_class: "temperature" });
+      addEntity("sensor.panda_chamber_temperature", "printer_x1c", "chamber_temp", "28", { unit_of_measurement: "°C", device_class: "temperature" });
+      addEntity("sensor.panda_humidity", "printer_x1c", "humidity", "42", { unit_of_measurement: "%", device_class: "humidity" });
+      addEntity("sensor.panda_print_progress", "printer_x1c", "print_progress", "68", { unit_of_measurement: "%" });
+      addEntity("sensor.panda_remaining_time", "printer_x1c", "remaining_time", "54", { unit_of_measurement: "min" });
+      addEntity("sensor.panda_end_time", "printer_x1c", "end_time", "2026-12-11T14:32:00+00:00", {});
+      addEntity("light.panda_chamber_light", "printer_x1c", "chamber_light", "on", {});
+      addEntity("sensor.panda_print_status", "printer_x1c", "print_status", "running", {});
+      addEntity("sensor.panda_stage", "printer_x1c", "stage", "printing", {});
+
+      const spoolCount = Number(params.get("spools") || 4);
+      const amsModels = { 1: "AMS HT", 4: "AMS 2 Pro", 7: "AMS 3P", 9: "AMS 3H" };
+      const amsModel = amsModels[spoolCount] || "AMS 2 Pro";
+      devices.ams_fixture.model = amsModel;
+      devices.ams_fixture.name = amsModel;
+      devices.ams_fixture.name_by_user = amsModel;
+
+      const titleOn = params.get("title") !== "off";
+      const infoOn = params.get("info") !== "off";
+      const labelsOn = params.get("labels") !== "off";
+
+      const trayColors = ["#22A041", "#F0F0F0", "#E53935", "#1976D2", "#FF9800", "#9C27B0", "#00BCD4", "#795548", "#607D8B"];
+      const trayNames = ["Green PLA", "White PLA", "Red PETG", "Blue TPU", "Orange PLA", "Purple ABS", "Cyan PETG", "Brown PLA", "Gray PA"];
+      const trayTypes = ["PLA", "PLA", "PETG", "TPU", "PLA", "ABS", "PETG", "PLA", "PA"];
+      const trayCount = [1, 4, 7, 9].includes(spoolCount) ? spoolCount : 4;
+      for (let slot = 1; slot <= trayCount; slot++) {
+        addEntity(`sensor.ams_fixture_tray_${slot}`, "ams_fixture", "tray", slot === trayCount ? "active" : "idle", {
+          slot,
+          active: slot === trayCount,
+          in_use: slot === trayCount,
+          remain: [72, 45, 91, 18, 63, 37, 82, 55, 29][slot - 1],
+          name: trayNames[slot - 1],
+          type: trayTypes[slot - 1],
+          cols: [trayColors[slot - 1]],
+        });
+      }
+      addEntity("sensor.ams_fixture_temperature", "ams_fixture", "ams_temp", "27", { unit_of_measurement: "°C", device_class: "temperature" });
+      addEntity("sensor.ams_fixture_humidity", "ams_fixture", "humidity", "35", { unit_of_measurement: "%", device_class: "humidity" });
+
+      const hass = {
+        states: hassStates,
+        entities: hassEntities,
+        devices,
+        locale: { time_zone: "UTC" },
+        config: { time_zone: "UTC" },
+        themes: { darkMode: dark },
+        localize: (key) => {
+          if (key.endsWith(".printing") || key.endsWith(".running") || key.endsWith(".idle")) {
+            return key.split(".").pop();
+          }
+          return "";
+        },
+        formatEntityState: (stateObj) => {
+          const unit = stateObj?.attributes?.unit_of_measurement;
+          return unit ? `${stateObj.state}${unit}` : String(stateObj?.state ?? "");
+        },
+        callService: async () => {},
+        callWS: async () => ({}),
+        auth: { data: { access_token: "fixture-token" } },
+      };
+
+      let card;
+      if (cardType === "print-status") {
+        card = document.createElement("ha-bambulab-print_status-card");
+        card.setConfig({
+          type: "custom:ha-bambulab-print_status-card",
+          printer: "printer_x1c",
+          style: "graphic",
+          show_printer_name: true,
+          show_cover: false,
+          show_percentage: true,
+        });
+      } else if (cardType === "ams") {
+        card = document.createElement("ha-bambulab-ams-card");
+        card.setConfig({
+          type: "custom:ha-bambulab-ams-card",
+          ams: "ams_fixture",
+          subtitle: titleOn ? "AMS Test Title" : "",
+          show_info_bar: infoOn,
+          show_type: labelsOn,
+          filament_label: "name",
+          show_remaining: true,
+        });
+      } else if (cardType === "ams-gauge") {
+        card = document.createElement("ha-bambulab-ams-gauge-card");
+        card.setConfig({
+          type: "custom:ha-bambulab-ams-gauge-card",
+          ams: "ams_fixture",
+          subtitle: titleOn ? "AMS Test Title" : "",
+          show_title: titleOn,
+          show_info_bar: infoOn,
+          show_temperature: infoOn,
+          show_humidity: infoOn,
+          show_labels: labelsOn,
+          label_mode: "type",
+          show_empty_label: false,
+          show_remaining: true,
+        });
+      } else {
+        card = document.createElement("ha-bambulab-ams-graphic-card");
+        card.setConfig({
+          type: "custom:ha-bambulab-ams-graphic-card",
+          ams: "ams_fixture",
+          subtitle: titleOn ? "AMS Test Title" : "",
+          show_title: titleOn,
+          show_info_bar: infoOn,
+          show_temperature: infoOn,
+          show_humidity: infoOn,
+          show_labels: labelsOn,
+          label_mode: "type",
+          show_empty_label: false,
+          show_remaining: true,
+        });
+      }
+
+      card.hass = hass;
+      document.querySelector("#card").append(card);
+
+      await card.updateComplete;
+      await document.fonts?.ready;
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      document.documentElement.dataset.ready = "true";
+    </script>
+  </body>
+</html>
