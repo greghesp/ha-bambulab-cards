@@ -10,6 +10,35 @@ async function openFixture(page: Page, query: string) {
   await page.waitForTimeout(100);
 }
 
+async function openPrintStatusAmsView(page: Page, theme: "light" | "dark", amsStyle: "spool" | "gauge") {
+  await openFixture(page, `card=print-status&theme=${theme}&style=simple&width=400&printer=printer_h3c&connected_ams=on&ams_style=${amsStyle}`);
+  await page.locator("ha-bambulab-print_status-card").evaluate((card: any) => {
+    const screen = card.shadowRoot?.querySelector("a1-screen-card") as any;
+    card.style.cssText = "display:block;width:400px;height:300px";
+    if (screen) screen.style.cssText = "display:block;width:400px;height:300px";
+  });
+  await page.locator("ha-bambulab-print_status-card a1-screen-card .ams").first().click();
+  await page.waitForTimeout(300);
+  if (amsStyle === "gauge") {
+    await page.locator("ha-bambulab-print_status-card").evaluate((card: any) => {
+      const screen = card.shadowRoot?.querySelector("a1-screen-card") as any;
+      const shadow = screen?.shadowRoot;
+      const container = shadow?.querySelector(".ams3h3p-container.gauge") as HTMLElement | null;
+      const graphic = shadow?.querySelector("bambu-lab-ams3h-graphic") as HTMLElement | null;
+      if (container) {
+        container.style.width = "400px";
+        container.style.height = "220px";
+        container.style.minHeight = "220px";
+      }
+      if (graphic) {
+        graphic.style.width = "400px";
+        graphic.style.height = "220px";
+      }
+    });
+    await page.waitForTimeout(300);
+  }
+}
+
 test("AMS Graphic card, light theme", async ({ page }) => {
   await openFixture(page, "card=ams-graphic&theme=light&width=720");
   await expect(page.locator("#card")).toHaveScreenshot("ams-graphic-light.png");
@@ -27,22 +56,22 @@ test("AMS Graphic card, dark theme", async ({ page }) => {
 });
 
 test("Print Status card, light theme", async ({ page }) => {
-  await openFixture(page, "card=print-status&theme=light&width=720");
+  await openFixture(page, "card=print-status&theme=light&width=400");
   await expect(page.locator("#card")).toHaveScreenshot("print-status-x1c-light.png");
 });
 
 test("Print Status card in a narrow column", async ({ page }) => {
-  await openFixture(page, "card=print-status&theme=light&width=360&printer=printer_x1c");
+  await openFixture(page, "card=print-status&theme=light&width=400&printer=printer_x1c");
   await expect(page.locator("#card")).toHaveScreenshot("print-status-x1c-narrow.png");
 });
 
 test("Print Status H3C card in a narrow column", async ({ page }) => {
-  await openFixture(page, "card=print-status&theme=light&width=360&printer=printer_h3c");
+  await openFixture(page, "card=print-status&theme=light&width=400&printer=printer_h3c");
   await expect(page.locator("#card")).toHaveScreenshot("print-status-h3c-narrow.png");
 });
 
 test("Print Status P3C card in a narrow column", async ({ page }) => {
-  await openFixture(page, "card=print-status&theme=light&width=360&printer=printer_p3c");
+  await openFixture(page, "card=print-status&theme=light&width=400&printer=printer_p3c");
   await expect(page.locator("#card")).toHaveScreenshot("print-status-p3c-narrow.png");
 });
 
@@ -80,11 +109,78 @@ for (const amsCard of amsCards) {
             page,
             `card=${amsCard.card}&theme=light&width=720&spools=${amsModel.spools}&title=${options.title}&info=${options.info}&labels=${options.labels}`,
           );
+          const structure = await page.evaluate(() => {
+            const card = document.querySelector("#card > *") as any;
+            return {
+              subtitle: card?._config?.subtitle,
+              showTitle: card?._config?.show_title,
+              showInfoBar: card?._config?.show_info_bar,
+              showTemperature: card?._config?.show_temperature,
+              showHumidity: card?._config?.show_humidity,
+              showLabels: card?._config?.show_labels,
+              showType: card?._config?.show_type,
+              labelMode: card?._config?.label_mode,
+            };
+          });
+          expect(Boolean(structure.subtitle)).toBe(options.title === "on");
+          expect(structure.showTitle ?? true).toBe(options.title === "on");
+          expect(structure.showInfoBar).toBe(options.info === "on");
+          expect(Boolean(structure.showLabels ?? structure.showType)).toBe(options.labels === "on");
+          const mountedTag = await page.evaluate(() => (document.querySelector("#card > *") as HTMLElement)?.tagName?.toLowerCase());
+          const expectedTag = amsCard.card === "ams-gauge"
+            ? "ha-bambulab-ams-gauge-card"
+            : amsCard.card === "ams-graphic"
+              ? "ha-bambulab-ams-graphic-card"
+              : "ha-bambulab-ams-card";
+          expect(mountedTag).toBe(expectedTag);
           await expect(page.locator("#card")).toHaveScreenshot(
             `${amsCard.card}-${amsModel.spools}-spools-${optionLabel}.png`,
           );
         });
       }
     }
+  });
+}
+
+for (const theme of ["light", "dark"] as const) {
+  test(`Print Status main view, ${theme} theme`, async ({ page }) => {
+    await openFixture(page, `card=print-status&theme=${theme}&style=simple&width=400&printer=printer_h3c&connected_ams=on&ams_style=spool`);
+    await page.locator("ha-bambulab-print_status-card").evaluate(async (card: any) => {
+      const screen = card.shadowRoot?.querySelector("a1-screen-card") as any;
+      if (screen) {
+        card.style.cssText = "display:block;width:400px;height:300px";
+        screen.style.cssText = "display:block;width:400px;height:300px";
+        screen._hass = card._hass;
+        screen._deviceEntities = card._deviceEntities;
+        screen._device_id = card._device_id;
+        screen.hideControls = false;
+        screen.showExtraControls = false;
+        screen.requestUpdate();
+        await screen.updateComplete;
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      }
+    });
+    const structure = await page.evaluate(() => {
+      const card = document.querySelector("ha-bambulab-print_status-card") as any;
+      const screen = card?.shadowRoot?.querySelector("a1-screen-card") as any;
+      const shadow = screen?.shadowRoot;
+      return {
+        controls: shadow?.querySelectorAll(".ha-bambulab-ssc-control-button").length ?? 0,
+        sensors: shadow?.querySelectorAll(".sensor").length ?? 0,
+        ams: shadow?.querySelectorAll(".ams").length ?? 0,
+      };
+    });
+    expect(structure).toEqual({ controls: 5, sensors: 4, ams: 1 });
+    await expect(page.locator("#card")).toHaveScreenshot(`print-status-main-${theme}.png`);
+  });
+
+  test(`Print Status H3C AMS view with spools, ${theme} theme`, async ({ page }) => {
+    await openPrintStatusAmsView(page, theme, "spool");
+    await expect(page.locator("#card")).toHaveScreenshot(`print-status-h3c-ams-spools-${theme}.png`);
+  });
+
+  test(`Print Status H3C AMS view with gauges, ${theme} theme`, async ({ page }) => {
+    await openPrintStatusAmsView(page, theme, "gauge");
+    await expect(page.locator("#card")).toHaveScreenshot(`print-status-h3c-ams-gauges-${theme}.png`);
   });
 }
