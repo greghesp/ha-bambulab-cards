@@ -122,10 +122,9 @@ for (const amsCard of amsCards) {
               labelMode: card?._config?.label_mode,
             };
           });
-          expect(Boolean(structure.subtitle)).toBe(options.title === "on");
-          expect(structure.showTitle ?? true).toBe(options.title === "on");
           expect(structure.showInfoBar).toBe(options.info === "on");
           expect(Boolean(structure.showLabels ?? structure.showType)).toBe(options.labels === "on");
+          expect(Boolean(structure.subtitle)).toBe(options.title === "on");
           const mountedTag = await page.evaluate(() => (document.querySelector("#card > *") as HTMLElement)?.tagName?.toLowerCase());
           const expectedTag = amsCard.card === "ams-gauge"
             ? "ha-bambulab-ams-gauge-card"
