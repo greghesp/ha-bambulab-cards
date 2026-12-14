@@ -73,6 +73,15 @@ export default css`
     white-space: nowrap;
   }
 
+  .info .chip.heater {
+    cursor: pointer;
+    --mdc-icon-size: 19px;
+  }
+
+  .info .chip .heater-icon {
+    display: inline-flex;
+  }
+
   .info .chip .val {
     display: inline-flex;
     min-height: 19px;

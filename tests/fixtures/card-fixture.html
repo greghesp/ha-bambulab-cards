@@ -293,6 +293,15 @@
       addEntity("sensor.ams_fixture_temperature", "ams_fixture", "ams_temp", "27", { unit_of_measurement: "°C", device_class: "temperature" });
       addEntity("sensor.ams_fixture_humidity", "ams_fixture", "humidity", "35", { unit_of_measurement: "%", device_class: "humidity" });
 
+      // An external AMS heater on a smart plug: heater=drying|auto|on|off|limit
+      const heater = params.get("heater");
+      if (heater) {
+        const heating = heater === "drying" || heater === "on";
+        const dryingMode = ["drying", "auto", "limit"].includes(heater);
+        addEntity("switch.ams_fixture_heater", "ams_fixture", "ams_heater_power", heating ? "on" : "off");
+        addEntity("switch.ams_fixture_heater_drying_mode", "ams_fixture", "ams_heater_drying", dryingMode ? "on" : "off", { runtime_lockout: heater === "limit" });
+      }
+
       if (spoolCount === 9 || amsModel === "AMS 3H") {
         addEntity("sensor.ams_fixture_zone_1_temperature", "ams_fixture", "zone_temperature", "28", { zone: 1, slots: [1, 3, 5, 7, 9], unit_of_measurement: "°C", device_class: "temperature" });
         addEntity("sensor.ams_fixture_zone_1_humidity", "ams_fixture", "zone_humidity", "38", { zone: 1, slots: [1, 3, 5, 7, 9], unit_of_measurement: "%", device_class: "humidity" });

@@ -6,7 +6,8 @@ import { unsafeSVG } from "lit/directives/unsafe-svg.js";
 
 import { AMS_MODELS, MANUFACTURER } from "../../const";
 import { registerCustomCard } from "../../utils/custom-cards";
-import { getBambuDeviceEntities, getEmptyTrayLabel } from "../../utils/helpers";
+import { Entity, getBambuDeviceEntities, getEmptyTrayLabel, showEntityMoreInfo } from "../../utils/helpers";
+import { AMS_HEATER_ENTITIES, amsHeaterStatus } from "../../utils/ams-heater";
 import { resolveInfoOptions } from "../../utils/info-options";
 import styles from "./card.styles";
 import { AMS_GRAPHIC_CARD_NAME } from "./const";
@@ -172,6 +173,8 @@ export class AmsGraphicCard extends LitElement {
       humEntity: cfg.custom_humidity || "",
       deviceName: "",
       nozzleEntity: undefined,
+      heaterPower: undefined,
+      heaterDrying: undefined,
     };
     const dev = cfg.ams && hass && hass.devices ? hass.devices[cfg.ams] : null;
     if (dev) {
@@ -182,7 +185,11 @@ export class AmsGraphicCard extends LitElement {
       const ents = this._deviceEntities(cfg.ams);
       const trayEnts = findTrayEntities(hass, ents);
       if (trayEnts.length) r.trays = trayEnts;
-      const temperatureEntity = getBambuDeviceEntities(hass, cfg.ams, ["ams_temp"]).ams_temp?.entity_id;
+      const deviceEntities = getBambuDeviceEntities(hass, cfg.ams, ["ams_temp", ...AMS_HEATER_ENTITIES]);
+      const temperatureEntity = deviceEntities.ams_temp?.entity_id;
+      // An external heater or dryer linked to the AMS (SUNLU, EIBOS)
+      r.heaterPower = deviceEntities.ams_heater_power?.entity_id;
+      r.heaterDrying = deviceEntities.ams_heater_drying?.entity_id;
       const translatedTemperature = temperatureEntity && ents.includes(temperatureEntity)
         ? temperatureEntity
         : "";
@@ -248,13 +255,38 @@ export class AmsGraphicCard extends LitElement {
           .entityId=${r.nozzleEntity}
         ></bambu-lab-nozzle-badge>`
       : nothing;
-    if (!showTitle && t === nothing && h === nothing && n === nothing) return nothing;
+    const d = this._heaterChip(r);
+    const hasInfo = t !== nothing || h !== nothing || n !== nothing || d !== nothing;
+    if (!showTitle && !hasInfo) return nothing;
     return html`<div class="head ${r.variantKey === "ht" ? "center" : ""}">
       ${showTitle ? html`<div class="title">${cfg.subtitle}</div>` : nothing}
-      ${t === nothing && h === nothing && n === nothing
-        ? nothing
-        : html`<div class="info">${n}${t}${h}</div>`}
+      ${hasInfo ? html`<div class="info">${n}${t}${h}${d}</div>` : nothing}
     </div>`;
+  }
+
+  /* The external AMS heater, as on the AMS Spool card. Tapping it opens the drying-mode switch. */
+  protected _heaterChip(r: any): TemplateResult | typeof nothing {
+    const status = amsHeaterStatus(this._hass, r.heaterPower, r.heaterDrying, "var(--secondary-text-color)");
+    if (!status) return nothing;
+    const open = (ev: Event) => {
+      ev.stopPropagation();
+      showEntityMoreInfo(this, { entity_id: status.entityId } as Entity);
+    };
+    return html`<span
+      class="chip heater"
+      role="button"
+      tabindex="0"
+      title="AMS heater: ${status.label}"
+      @click=${open}
+      @keydown=${(ev: KeyboardEvent) => {
+        if (ev.key === "Enter" || ev.key === " ") {
+          ev.preventDefault();
+          open(ev);
+        }
+      }}
+      ><span class="heater-icon" style="color: ${status.color}"><ha-icon icon=${status.icon}></ha-icon></span
+      ><span class="val">${status.label}</span></span
+    >`;
   }
 
   protected render(): TemplateResult | typeof nothing {
