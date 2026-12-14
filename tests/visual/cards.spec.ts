@@ -12,10 +12,20 @@ async function openFixture(page: Page, query: string) {
 
 async function openPrintStatusAmsView(page: Page, theme: "light" | "dark", amsStyle: "spool" | "gauge") {
   await openFixture(page, `card=print-status&theme=${theme}&style=simple&width=400&printer=printer_h3c&connected_ams=on&ams_style=${amsStyle}`);
-  await page.locator("ha-bambulab-print_status-card").evaluate((card: any) => {
+  await page.locator("ha-bambulab-print_status-card").evaluate(async (card: any) => {
     const screen = card.shadowRoot?.querySelector("a1-screen-card") as any;
-    card.style.cssText = "display:block;width:400px;height:300px";
-    if (screen) screen.style.cssText = "display:block;width:400px;height:300px";
+    if (screen) {
+      card.style.cssText = "display:block;width:400px;height:300px";
+      screen.style.cssText = "display:block;width:400px;height:300px";
+      screen._hass = card._hass;
+      screen._deviceEntities = card._deviceEntities;
+      screen._device_id = card._device_id;
+      screen.hideControls = false;
+      screen.showExtraControls = false;
+      screen.requestUpdate();
+      await screen.updateComplete;
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    }
   });
   await page.locator("ha-bambulab-print_status-card a1-screen-card .ams").first().click();
   await page.waitForTimeout(300);
@@ -163,13 +173,37 @@ for (const theme of ["light", "dark"] as const) {
       const card = document.querySelector("ha-bambulab-print_status-card") as any;
       const screen = card?.shadowRoot?.querySelector("a1-screen-card") as any;
       const shadow = screen?.shadowRoot;
+      const controls = Array.from(shadow?.querySelectorAll(".ha-bambulab-ssc-control-button") ?? []) as HTMLElement[];
+      const controlIcons = Array.from(shadow?.querySelectorAll(".ha-bambulab-ssc-control-button ha-icon") ?? [])
+        .filter((icon: any) => Boolean(icon.shadowRoot?.querySelector("svg"))).length;
+      const sensorIcons = Array.from(shadow?.querySelectorAll(".ha-bambulab-ssc-sensors ha-icon") ?? [])
+        .filter((icon: any) => icon.shadowRoot?.querySelector("svg") !== null).length;
+      const screenRect = screen?.getBoundingClientRect();
       return {
-        controls: shadow?.querySelectorAll(".ha-bambulab-ssc-control-button").length ?? 0,
+        width: Math.round(screenRect?.width ?? 0),
+        height: Math.round(screenRect?.height ?? 0),
+        controls: controls.length,
+        controlIcons,
+        sensorIcons,
+        controlsVisible: controls.length === 5 && controls.every((control) => {
+          const rect = control.getBoundingClientRect();
+          const style = getComputedStyle(control);
+          return rect.width > 0 && rect.height === 48 && style.display !== "none" && style.visibility !== "hidden";
+        }),
         sensors: shadow?.querySelectorAll(".sensor").length ?? 0,
         ams: shadow?.querySelectorAll(".ams").length ?? 0,
       };
     });
-    expect(structure).toEqual({ controls: 5, sensors: 4, ams: 1 });
+    expect(structure).toEqual({
+      width: 400,
+      height: 300,
+      controls: 5,
+      controlIcons: 5,
+      sensorIcons: 5,
+      controlsVisible: true,
+      sensors: 4,
+      ams: 1,
+    });
     await expect(page.locator("#card")).toHaveScreenshot(`print-status-main-${theme}.png`);
   });
 
