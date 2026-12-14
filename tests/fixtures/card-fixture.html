@@ -50,6 +50,44 @@
   <body>
     <div id="card"></div>
     <script type="module">
+      import * as mdi from "/node_modules/@mdi/js/mdi.js";
+
+      if (!customElements.get("ha-icon")) {
+        class FixtureIcon extends HTMLElement {
+          static get observedAttributes() { return ["icon"]; }
+
+          constructor() {
+            super();
+            this.attachShadow({ mode: "open" });
+          }
+
+          connectedCallback() { this.render(); }
+          attributeChangedCallback() { this.render(); }
+
+          render() {
+            const icon = this.getAttribute("icon") || "";
+            const name = icon.startsWith("mdi:") ? icon.slice(4) : "";
+            const exportName = "mdi" + name.split("-").map((part) =>
+              part ? part[0].toUpperCase() + part.slice(1) : ""
+            ).join("");
+            const path = mdi[exportName];
+
+            this.style.display = "inline-flex";
+            this.style.width = "var(--mdc-icon-size, 24px)";
+            this.style.height = "var(--mdc-icon-size, 24px)";
+            this.style.alignItems = "center";
+            this.style.justifyContent = "center";
+            this.style.color = "inherit";
+
+            this.shadowRoot.innerHTML = path
+              ? `<svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true" fill="currentColor"><path d="${path}"></path></svg>`
+              : "";
+          }
+        }
+
+        customElements.define("ha-icon", FixtureIcon);
+      }
+
       await import("/dist/ha-bambulab-cards.js");
 
       const params = new URLSearchParams(location.search);
