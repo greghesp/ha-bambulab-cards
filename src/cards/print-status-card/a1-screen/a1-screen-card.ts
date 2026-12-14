@@ -16,6 +16,7 @@ import "~/cards/ams-graphic-card/ams3h-graphic";
 import { findAmsZones, layoutAms3h3p, Ams3h3pLayout } from "~/cards/ams-card/zones";
 import { AMS_3H_3P_TRAYS } from "~/const";
 import "~/cards/shared-components/print-history-popup";
+import "~/cards/shared-components/panda-accessories/panda-accessories";
 import { isMoveAxisWarningConfirmed, setMoveAxisWarningConfirmed } from "./move-axis-warning";
 
 type ConfirmationState = {
@@ -733,6 +734,7 @@ export class A1ScreenCard extends LitElement {
                 ${this.page === Page.Controls && !this.hideControls ? this.#renderControlsPage() :
                   this.page === Page.Ams ? this.#renderAmsPage() : this.#renderFrontPage()}
               </div>
+              <panda-accessories .printerDeviceId=${this._device_id}></panda-accessories>
             </ha-card>
             <print-history-popup
               .device_id=${this._device_id}
@@ -801,6 +803,7 @@ export class A1ScreenCard extends LitElement {
 
           ${showAnyMedia && hasRightMedia ? rightMedia : nothing}
         </div>
+        <panda-accessories .printerDeviceId=${this._device_id}></panda-accessories>
       </ha-card>
     `;
   }
