@@ -78,7 +78,7 @@ const AMS_LIKE: Pick<
   | "vb"
   | "mech"
 > = {
-  centers: [155.75, 284.5, 414.25, 542.75],
+  centers: [105.75, 234.5, 364.25, 492.75],
   spW: 101,
   spH: 265,
   spY: 19,
@@ -87,8 +87,25 @@ const AMS_LIKE: Pick<
   matCap: 0.9,
   labelY: 268,
   fade: "a2p",
+  /* The artwork spans x 62-637 and y 8-356 of the 700x360 canvas, plus 12 units of padding */
+  vb: [50, -4, 600, 368],
+};
+
+/* Units without a drawing */
+const UNSUPPORTED_GEO: VariantGeo = {
+  name: "",
+  base: "ams2",
+  centers: [],
+  spW: 0,
+  spH: 0,
+  spY: 0,
+  flangeFrac: 0,
+  bandCY: 0,
+  matCap: 0,
+  labelY: 0,
+  fade: "none",
   vb: VB_DEFAULT,
-  mech: true,
+  unsupported: true,
 };
 
 export const VARIANTS: { [key: string]: VariantGeo } = {
@@ -108,7 +125,7 @@ export const VARIANTS: { [key: string]: VariantGeo } = {
   ht: {
     name: "AMS HT",
     base: "amshtClean",
-    centers: [114.04],
+    centers: [96],
     spW: 111,
     spH: 292,
     spY: 24,
@@ -117,10 +134,9 @@ export const VARIANTS: { [key: string]: VariantGeo } = {
     matCap: 0.9,
     labelY: 265,
     fade: "none",
-    /* The viewBox is larger than the canvas so that, after uniform scaling, the spool is drawn
-       at the same height as on AMS / AMS 2 PRO. The side margins follow from the narrower panel
-       rather than from cropping. */
-    vb: [237.96, -30.1, 223.1, 419.7],
+    /* The artwork spans x 268-434 and y 8-352 of the 700x360 canvas; the viewBox adds 12 units of
+       padding on every side so the gap is even all round */
+    vb: [256, -4, 190, 368],
     lcd: true,
     /* Past the cover / silver buckle the lower part of the spool is fully occluded */
     clipY: 168,
@@ -129,29 +145,15 @@ export const VARIANTS: { [key: string]: VariantGeo } = {
     bandTop: 163,
     bandBot: 184,
     lcdFields: [
-      { key: "hum", label: "Humidity", x: 85.04, lx: 85.04 },
-      { key: "temp", label: "Temperature", x: 141.04, lx: 141.04 },
+      { key: "hum", label: "Humidity", x: 61, lx: 61 },
+      { key: "temp", label: "Temperature", x: 129, lx: 129 },
     ],
     lcdLabelY: 205,
     lcdValueY: 224,
-    lcdLabelFont: 8,
-    lcdValueFont: 14,
+    lcdLabelFont: 12,
+    lcdValueFont: 18,
   },
-  lite: {
-    name: "AMS Lite",
-    base: "ams2",
-    centers: [],
-    spW: 0,
-    spH: 0,
-    spY: 0,
-    flangeFrac: 0,
-    bandCY: 0,
-    matCap: 0,
-    labelY: 0,
-    fade: "none",
-    vb: VB_DEFAULT,
-    unsupported: true,
-  },
+  lite: { ...UNSUPPORTED_GEO, name: "AMS Lite" },
 };
 
 /* Vertical opacity of the spool: fully visible on top, fading into the dark housing below */
@@ -169,6 +171,7 @@ export const FADE_STOPS: [number, number][] = [
 /* Pick the geometry table from the device model string */
 export function variantFromModel(model: string): string {
   const m = String(model || "").toLowerCase();
+  if (/\bams[\s_-]*3p\b/i.test(m)) return "ams3p";
   if (/\bams[\s_-]*3h\b/i.test(m)) return "ams3h";
   if (m.includes("lite")) return "lite";
   if (m.includes("ht")) return "ht";
@@ -177,10 +180,23 @@ export function variantFromModel(model: string): string {
   return "ams2pro";
 }
 
+export const ams3h3pSlotCount = (variant: string): number =>
+  variant === "ams3p" ? 7 : variant === "ams3h" ? 9 : 0;
+
 export function isBlankColor(c: any): boolean {
   if (!c) return true;
   const s = String(c).toLowerCase().replace("#", "").trim();
   return s === "" || s === "00000000" || s === "000000" || s === "none" || s === "nil";
+}
+
+export function trayIsEmpty(state: any): boolean {
+  const a = state?.attributes || {};
+  if (a.empty !== undefined) return a.empty === true || a.empty === "true";
+  if (a.unknown === true || a.unknown === "true") return false;
+  return (
+    [state?.state, a.type].some((value) => String(value).toLowerCase() === "empty") ||
+    (!a.type && !a.name && isBlankColor(a.color))
+  );
 }
 
 /* Filament band height: a tiny value for an empty slot, 95% for full or unknown */
@@ -247,7 +263,7 @@ export function amsDeviceModel(device: any, hass: any): string {
     if (entity.device_id !== device.id) continue;
     const a = hass.states?.[id]?.attributes || {};
     for (const model of [a.device_model, a.model, a.device_type]) {
-      if (/\bams[\s_-]*3h\b/i.test(model || "")) return model;
+      if (/\bams[\s_-]*3[hp]\b/i.test(model || "")) return model;
     }
   }
   return device.model || "";

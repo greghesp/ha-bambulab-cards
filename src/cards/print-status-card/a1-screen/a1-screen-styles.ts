@@ -370,7 +370,8 @@ export default css`
     gap: 0;
   }
 
-  .sensor:last-child {
+  .sensor:last-child,
+  .sensor:has(+ .ams) {
     border-bottom: none;
   }
 
@@ -582,26 +583,40 @@ export default css`
     background-color: var(--primary-color);
   }
 
-  .spool-container {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    justify-content: flex-start;
+  .ams3h3p-container {
     margin-top: 4px;
     width: 100%;
     flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    --ha-bambulab-spool-min-height: 81px;
   }
 
-  .spool-container ha-bambulab-spool {
-    width: 25%;
-    min-width: 25%;
-    max-width: 25%;
-    padding-right: 8px;
-    height: 100%;
+  /* The gauge graphic keeps its aspect ratio, so it is as wide as the height available allows */
+  .ams3h3p-container.gauge {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    container-type: size;
   }
 
-  .spool-container ha-bambulab-spool:last-child {
-    padding-right: 0;
+  .ams3h3p-container.gauge bambu-lab-ams3h-graphic {
+    width: min(100%, calc(100cqh * 1096 / 580));
+    aspect-ratio: 1096 / 580;
+  }
+
+  .spool-container,
+  .gauge-container {
+    display: flex;
+    margin-top: 4px;
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .gauge-container {
+    position: relative;
+    overflow: hidden;
   }
 
   .controls-page-container {
@@ -751,13 +766,6 @@ export default css`
       drop-shadow(0 0 0.5px #000)
       drop-shadow(0 0 0.5px #000)
       drop-shadow(0 0 0.5px #000);
-  }
-
-  .ams-divider {
-    border-top: 1px solid var(--divider-color);
-    width: 100%;
-    margin: 0 0 0 0;
-    height: 0;
   }
 
   .video-maximize-btn,

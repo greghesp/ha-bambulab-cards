@@ -23,22 +23,14 @@ registerCustomCard({
 
 const ENTITYLIST: string[] = [
   "pause",
-  "pick_image", // Node red does not have
+  "pick_image",
   "printable_objects",
   "printing_speed", // Select - note the unique id is inconsistent as '..._Speed'
   "resume",
-  "skipped_objects", // Node red does not have
+  "skipped_objects",
   "speed_profile", // Sensor
   "stop",
 ];
-
-const NODEREDENTITIES: { [key: string]: string } = {
-  pause_print: "pause",
-  resume_print: "resume",
-  "^select.*_speed$": "printing_speed",
-  "^sensor.*_speed$": "speed_profile",
-  stop_print: "stop",
-};
 
 interface PrintableObject {
   name: string;
@@ -126,16 +118,7 @@ export class PrintControlCard extends LitElement {
     }
 
     if (firstTime) {
-      const entityList = ENTITYLIST.concat(Object.keys(NODEREDENTITIES));
-      this.#entityList = helpers.getBambuDeviceEntities(hass, this._device_id, entityList);
-
-      // Override the entity list with the Node-RED entities if configured.
-      for (const e in NODEREDENTITIES) {
-        const target = NODEREDENTITIES[e];
-        if (this.#entityList[e]) {
-          this.#entityList[target] = this.#entityList[e];
-        }
-      }
+      this.#entityList = helpers.getBambuDeviceEntities(hass, this._device_id, ENTITYLIST);
     }
   }
 

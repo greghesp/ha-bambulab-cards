@@ -196,7 +196,7 @@ export default css`
     display: flex;
     position: relative;
     flex: 1;
-    min-height: calc(112px - 7px);
+    min-height: var(--ha-bambulab-spool-min-height, calc(112px - 7px));
   }
 
   .ha-bambulab-spool-card-holder.active {
@@ -219,7 +219,7 @@ export default css`
     white-space: nowrap;
     color: white;
     font-size: small;
-    height: 56px;
+    height: var(--ha-bambulab-spool-info-height, 56px);
     display: flex;
     justify-content: center;
     align-items: center;

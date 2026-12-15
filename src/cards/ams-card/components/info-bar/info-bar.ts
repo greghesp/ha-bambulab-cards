@@ -6,6 +6,7 @@ import styles from "./info-bar.styles";
 import { consume } from "@lit/context";
 import { showInfoBarContext, hassContext, entitiesContext } from "../../../../utils/context";
 import "../../../shared-components/nozzle-badge/nozzle-badge";
+import { amsHeaterStatus } from "../../../../utils/ams-heater";
 
 @customElement("info-bar")
 export class InfoBar extends LitElement {
@@ -26,7 +27,7 @@ export class InfoBar extends LitElement {
   private _resizeObserver?: ResizeObserver;
 
   firstUpdated() {
-    const infoSlots = this.renderRoot.querySelector(".extra-info");
+    const infoSlots = this.renderRoot.querySelector(".info-slots");
     this._resizeObserver = new ResizeObserver(() => this._checkWidth());
     if (infoSlots) {
       this._resizeObserver.observe(infoSlots);
@@ -43,63 +44,46 @@ export class InfoBar extends LitElement {
   }
 
   private _checkWidth() {
-    const infoSlots = this.renderRoot.querySelector(".extra-info");
+    const infoSlots = this.renderRoot.querySelector(".info-slots");
     if (infoSlots) {
-      this._showIcons = infoSlots.clientWidth > 108;
+      const isAmsHtModel = this._entities?.spools?.length === 1;
+      this._showIcons = infoSlots.clientWidth > (isAmsHtModel ? 160 : 108);
     }
   }
 
   getHumidityColor() {
-    switch (this.hass.states[this._entities.humidityIndex?.entity_id]?.state) {
-      case "1":
-        return "#e0f7fa"; // very light blue
-      case "2":
-        return "#81d4fa"; // light blue
-      case "3":
-        return "#29b6f6"; // medium blue
-      case "4":
-        return "#0288d1"; // deeper blue
-      case "5":
-        return "#01579b"; // darkest blue
-      default:
-        return "white"; // fallback if index is outside 1-5
-    }
+    return "#2196f3";
   }
 
   getTemperatureColor() {
-    // Ensure temperature is within 0–30 if you want to clamp out-of-range values:
-    let temp = parseFloat(this.hass.states[this._entities.temperature.entity_id].state);
-    const unit =
-      this.hass.states[this._entities.temperature.entity_id].attributes.unit_of_measurement;
+    return "#e53935";
+  }
 
-    if (unit !== "°C") {
-      temp = ((temp - 32) * 5) / 9;
-    }
-
-    if (temp < 0) return "red";
-
-    switch (true) {
-      case temp >= 0 && temp <= 5:
-        return "#0000ff"; // coldest shade (blue)
-      case temp <= 10:
-        return "#0084ff";
-      case temp <= 15:
-        return "#47baa5";
-      case temp <= 20:
-        return "#48af1c";
-      case temp <= 25:
-        return "#ffa500";
-      case temp >= 30:
-        return "#ff4500"; // hottest shade (orange/red)
-      default:
-        return "white";
-    }
+  // External AMS heater/dryer (SUNLU, EIBOS) switched through a smart plug.
+  #renderHeater() {
+    const status = amsHeaterStatus(
+      this.hass,
+      this._entities?.heaterPower?.entity_id,
+      this._entities?.heaterDrying?.entity_id
+    );
+    if (!status) return nothing;
+    return html`<div
+      class="info"
+      title="AMS heater"
+      @click="${() => helpers.showEntityMoreInfo(this, { entity_id: status.entityId } as helpers.Entity)}"
+    >
+      ${this._showIcons
+        ? html`<span><ha-icon icon="${status.icon}" style="color: ${status.color}"></ha-icon></span>`
+        : nothing}
+      <span>${status.label}</span>
+    </div>`;
   }
 
   /* One reading of an AMS 3H zone; nothing while its sensor has no value */
   #renderZoneReading(entity: helpers.Entity | undefined, icon: string, label: string) {
     const stateObj = entity ? this.hass.states[entity.entity_id] : undefined;
     if (!stateObj || ["unavailable", "unknown", ""].includes(stateObj.state)) return nothing;
+    const color = icon === "mdi:thermometer" ? "#e53935" : icon === "mdi:water" ? "#2196f3" : "inherit";
     const value = this.hass.formatEntityState(stateObj);
     const open = () => helpers.showEntityMoreInfo(this, entity!);
     return html`<span
@@ -116,7 +100,13 @@ export class InfoBar extends LitElement {
         }
       }}
     >
-      ${this._showIcons ? html`<ha-icon icon=${icon} aria-hidden="true" />` : nothing}
+      ${this._showIcons
+        ? html`<ha-icon
+            icon=${icon}
+            aria-hidden="true"
+            style="color: ${color}"
+          />`
+        : nothing}
       <span>${value}</span>
     </span>`;
   }
@@ -141,55 +131,58 @@ export class InfoBar extends LitElement {
 
   /* The zones shown here. The AMS 3H's dry box shows its own readings above its spools. */
   #infoBarZones() {
-    const dryBoxZone = this._entities?.ams3hLayout?.dryBox?.zone?.zone;
+    const dryBoxZone = this._entities?.ams3h3pLayout?.dryBox?.zone?.zone;
     return (this._entities?.zones ?? []).filter((zone) => zone.zone !== dryBoxZone);
   }
 
-  /* Which nozzle this AMS feeds, on printers with two. The AMS HT's card has no room for it
-     beside the readings, so the card shows it outside the info bar instead. */
+  /* Which nozzle this AMS feeds, on printers with two */
   #renderNozzle() {
-    if (!this._entities?.nozzle || this._entities.spools?.length === 1) return nothing;
+    if (!this._entities?.nozzle) return nothing;
     return html`<div class="info nozzle">
       <bambu-lab-nozzle-badge .hass=${this.hass} .entityId=${this._entities.nozzle}></bambu-lab-nozzle-badge>
     </div>`;
   }
 
   render() {
+    if (this._entities?.type === "AMS 3P" || this._entities?.ams3h3pLayout?.dryBox) {
+      const title = this._infoBar.title;
+      if (typeof title !== "string" || !title.trim()) return nothing;
+      return html`<div class="extra-info ams3h3p-title">
+        <div class="title">${title}</div>
+      </div>`;
+    }
+
     if (!this._infoBar.active) return nothing;
 
     // The AMS HT's card is usually too narrow for the title beside the readings, so there it moves
     // to a line of its own above them
     const isAmsHtModel = this._entities?.spools?.length === 1;
+    const showTitle = this._infoBar.showTitle !== false;
+    const showTemperature = this._infoBar.temperature !== false && this._entities?.temperature;
+    const showHumidity = this._infoBar.humidity !== false && this._entities?.humidity;
+    const showNozzle = this._infoBar.nozzle !== false;
+    if (isAmsHtModel && !(showTitle && this.#hasTitle()) && !showTemperature && !showHumidity && !(showNozzle && this._entities?.nozzle)) return nothing;
 
     if (this.#infoBarZones().length) {
       return html`
         <div class="extra-info">
-          <div class="title zones-title">${this._infoBar.title}</div>
-          <div class="info-slots zones">${this.#renderNozzle()}${this.#renderZones()}</div>
+          <div class="title zones-title">${showTitle ? this._infoBar.title : nothing}</div>
+          <div class="info-slots zones">${showNozzle ? this.#renderNozzle() : nothing}${this.#renderZones()}</div>
         </div>
       `;
     }
 
     return html`
       <div class="extra-info ${isAmsHtModel ? "ht" : ""}">
-        ${isAmsHtModel ? this.#renderHtTitle() : html`<div class="title">${this._infoBar.title}</div>`}
+        ${isAmsHtModel
+          ? showTitle ? this.#renderHtTitle() : nothing
+          : html`<div class="title">${showTitle ? this._infoBar.title : nothing}</div>`}
+        ${isAmsHtModel && showNozzle ? this.#renderNozzle() : nothing}
         <div class="info-slots">
-          ${this.#renderNozzle()}
-          ${this._entities?.humidity
-            ? html`<div class="info" @click="${() => helpers.showEntityMoreInfo(this, this._entities.humidity)}">
-                ${this._showIcons
-                  ? html`<span>
-                           <ha-icon icon="mdi:water" style="color: ${this.getHumidityColor()}" />
-                         </span>`
-                  : nothing}
-                <span>
-                  ${this.hass.formatEntityState(this.hass.states[this._entities.humidity.entity_id])}
-                </span>
-              </div>`
-            : nothing}
-          ${this._entities?.temperature
+          ${!isAmsHtModel && showNozzle ? this.#renderNozzle() : nothing}
+          ${showTemperature
             ? html`<div class="info" @click="${() => helpers.showEntityMoreInfo(this, this._entities.temperature)}">
-                ${this._showIcons
+                ${this._showIcons && !isAmsHtModel
                   ? html`<span>
                            <ha-icon icon="mdi:thermometer" style="color: ${this.getTemperatureColor()}" />
                          </span>`
@@ -199,10 +192,27 @@ export class InfoBar extends LitElement {
                 </span>
               </div>`
             : nothing}
+          ${showHumidity
+            ? html`<div class="info" @click="${() => helpers.showEntityMoreInfo(this, this._entities.humidity)}">
+                ${this._showIcons && !isAmsHtModel
+                  ? html`<span>
+                           <ha-icon icon="mdi:water" style="color: ${this.getHumidityColor()}" />
+                         </span>`
+                  : nothing}
+                <span>
+                  ${this.hass.formatEntityState(this.hass.states[this._entities.humidity.entity_id])}
+                </span>
+              </div>`
+            : nothing}
           ${!isAmsHtModel ? this.#renderDryingTime() : nothing}
+          ${this.#renderHeater()}
         </div>
       </div>
     `;
+  }
+
+  #hasTitle() {
+    return typeof this._infoBar.title === "string" && !!this._infoBar.title.trim();
   }
 
   /* The AMS HT's title. Left out when blank so it doesn't take a line from the readings. */

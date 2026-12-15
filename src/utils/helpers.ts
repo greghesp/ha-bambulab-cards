@@ -5,6 +5,8 @@ export interface Entity {
   device_id: string;
   labels: any[];
   translation_key: string;
+  unique_id?: string;
+  translation_placeholders?: Record<string, string>;
   platform: string;
   name: string;
 }
@@ -91,7 +93,7 @@ export function getBambuDeviceEntities(
             } else {
               // Support numbered requests via a shared translation key and state attribute
               // e.g. "tray_1" matches translation_key "tray" with slot=1
-              // e.g. "hotend_rack_printtool_2" matches translation_key "hotend_rack_printtool" with tool=2
+              // Numbered tool requests match a shared translation key and tool attribute.
               const numberedKey = key.match(/^(.+)_(\d+)$/)
               if (numberedKey && value.translation_key === numberedKey[1]) {
                 const index = hass.states[value.entity_id]?.attributes?.[indexedAttribute]

@@ -9,7 +9,14 @@ import { consume } from "@lit/context";
 import "~/cards/shared-components/confirmation-prompt/confirmation-prompt";
 import "~/cards/shared-components/skip-objects";
 import "~/cards/ams-card/vector-ams-card/vector-ams-card";
+import "~/cards/shared-components/vector-ams/vector-ams";
+import "~/cards/shared-components/ams-spools/ams-spools";
+import "~/cards/shared-components/ams-gauge/ams-gauge";
+import "~/cards/ams-graphic-card/ams3h-graphic";
+import { findAmsZones, layoutAms3h3p, Ams3h3pLayout } from "~/cards/ams-card/zones";
+import { AMS_3H_3P_TRAYS } from "~/const";
 import "~/cards/shared-components/print-history-popup";
+import "~/cards/shared-components/panda-accessories/panda-accessories";
 import { isMoveAxisWarningConfirmed, setMoveAxisWarningConfirmed } from "./move-axis-warning";
 
 type ConfirmationState = {
@@ -41,6 +48,8 @@ interface AMS {
   device_id: string;
   active: boolean;
   spools: string[];
+  // The AMS 3H and AMS 3P are laid out like the unit, in a back and a front row
+  ams3h3pLayout?: Ams3h3pLayout<{ entity_id: string }>;
 }
 
 const processedCoverImages = new Map<string, { source: string; image: string }>();
@@ -55,8 +64,7 @@ export class A1ScreenCard extends LitElement {
   @property({ type: Boolean }) public showCameraFeed = false;
   @property({ type: Boolean }) public coverProgress = false;
   @property({ type: Boolean }) public hideControls = false;
-  @property({ type: Boolean }) public showEndTime = false;
-  @property({ type: Boolean }) public showPercentage = false;
+  @property() public amsStyle: "spool" | "gauge" = "spool";
   @property() public showCoverPosition: "left" | "right" = "left";
   @property() public showCameraPosition: "left" | "right" = "right";
   @state() private processedImage: string | null = null;
@@ -95,6 +103,7 @@ export class A1ScreenCard extends LitElement {
 
   // The move waiting for the move axis warning to be confirmed.
   #pendingMove: { axis: MoveAxis; distance: number } | null = null;
+  #amsIncomplete = false;
 
   @state() private showSkipObjects = false;
 
@@ -224,6 +233,10 @@ export class A1ScreenCard extends LitElement {
   }
 
   updated(changedProperties) {
+    // Tray attributes and zones can arrive after the first build
+    if (changedProperties.has("_hass") && this.#amsIncomplete && this._hass) {
+      this.#getAMSList();
+    }
     if (changedProperties.has("coverImage")) {
       this.#updateCoverImage();
     }
@@ -463,12 +476,11 @@ export class A1ScreenCard extends LitElement {
     return "var(--accent-color)";
   }
 
-  // Print progress for the status text, or "" when the option is off or nothing is printing.
+  // Print progress for the status text, or "" when nothing is printing.
   #getPercentageText(): string {
     const stateOf = (key: string) => this._hass.states[this._deviceEntities?.[key]?.entity_id]?.state;
     const progress = parseFloat(stateOf("print_progress"));
     if (
-      !this.showPercentage ||
       isNaN(progress) ||
       !["running", "pause", "paused", "pausing"].includes(stateOf("print_status"))
     ) {
@@ -519,7 +531,7 @@ export class A1ScreenCard extends LitElement {
       return nothing;
     } else {
       const remaining = `-${helpers.getFormattedTime(this._hass, this._deviceEntities['remaining_time'].entity_id)}`;
-      const endTime = this.showEndTime ? helpers.getFormattedEndTime(this._hass, this._deviceEntities) : "";
+      const endTime = helpers.getFormattedEndTime(this._hass, this._deviceEntities);
       return endTime ? `${remaining} (${endTime})` : remaining;
     }
   }
@@ -722,6 +734,7 @@ export class A1ScreenCard extends LitElement {
                 ${this.page === Page.Controls && !this.hideControls ? this.#renderControlsPage() :
                   this.page === Page.Ams ? this.#renderAmsPage() : this.#renderFrontPage()}
               </div>
+              <panda-accessories .printerDeviceId=${this._device_id}></panda-accessories>
             </ha-card>
             <print-history-popup
               .device_id=${this._device_id}
@@ -790,6 +803,7 @@ export class A1ScreenCard extends LitElement {
 
           ${showAnyMedia && hasRightMedia ? rightMedia : nothing}
         </div>
+        <panda-accessories .printerDeviceId=${this._device_id}></panda-accessories>
       </ha-card>
     `;
   }
@@ -1072,7 +1086,6 @@ export class A1ScreenCard extends LitElement {
             <span class="sensor-value">${this.#state("aux_fan_speed")}%</span>
           </div>
         ` : this.#renderCoolingFanSensor()}
-        <div class="ams-divider"></div>
         <div class="ams" @click="${this.#showAmsPage}">
           ${this.#renderAMSSvg(this._selectedAmsIndex, false)}
         </div>
@@ -1163,7 +1176,6 @@ export class A1ScreenCard extends LitElement {
             <span class="sensor-value">&nbsp</span>
           </div>
         `)}
-        <div class="ams-divider"></div>
         <div class="ams" @click="${this.#showAmsPage}">
           ${this.#renderAMSSvg(this._selectedAmsIndex, false)}
         </div>
@@ -1204,23 +1216,59 @@ export class A1ScreenCard extends LitElement {
         </div>
       </div>
 
-      <div class="spool-container">
-        ${this._amsList[this._selectedAmsIndex]?.spools.map(
-          spool => html`
-            <ha-bambulab-spool
-              .key="${spool}"
-              .entity_id="${spool}"
-              .tag_uid=${0}
-              .show_type=${true}
-              .spool_anim_reflection=${false}
-              .spool_anim_wiggle=${false}
+      ${this._amsList[this._selectedAmsIndex]?.ams3h3pLayout ? html`
+        <div class="ams3h3p-container ${this.amsStyle === "gauge" ? "gauge" : ""}">
+          ${this.amsStyle === "gauge" ? html`
+            <bambu-lab-ams3h-graphic
+              ._hass=${this._hass}
+              ._config=${{ ams: this._amsList[this._selectedAmsIndex].device_id, show_title: false, show_nozzle: false }}
+              .slotCount=${AMS_3H_3P_TRAYS[this._hass.devices[this._amsList[this._selectedAmsIndex].device_id]?.model]}
+              .gauge=${true}
               .hideControls=${this.hideControls}
-            ></ha-bambulab-spool>
-          `
-        )}
-      </div>
+            ></bambu-lab-ams3h-graphic>
+          ` : html`<ha-bambulab-vector-ams
+            .layout=${this._amsList[this._selectedAmsIndex].ams3h3pLayout}
+            .showType=${false}
+            .spoolAnimReflection=${false}
+            .spoolAnimWiggle=${false}
+            .hideControls=${this.hideControls}
+          ></ha-bambulab-vector-ams>`}
+        </div>
+      ` : this.#renderAmsSpools()}
     </div>
     `
+  }
+
+  #renderAmsSpools() {
+    const ams = this._amsList[this._selectedAmsIndex];
+    if (!ams) return nothing;
+
+    if (this.amsStyle === "gauge") {
+      return html`
+        <div class="gauge-container">
+          <ha-bambulab-ams-gauges
+            .hass=${this._hass}
+            .trays=${ams.spools}
+            .showEmptyLabel=${true}
+            .fit=${true}
+            .hideControls=${this.hideControls}
+          ></ha-bambulab-ams-gauges>
+        </div>
+      `;
+    }
+
+    return html`
+      <div class="spool-container">
+        <ha-bambulab-ams-spools
+          .spools=${ams.spools}
+          .showType=${true}
+          .fullWidthSingle=${false}
+          .spoolAnimReflection=${false}
+          .spoolAnimWiggle=${false}
+          .hideControls=${this.hideControls}
+        ></ha-bambulab-ams-spools>
+      </div>
+    `;
   }
 
   #renderAMSSvg(amsIndex: number, show_active: boolean = true) {
@@ -1230,11 +1278,21 @@ export class A1ScreenCard extends LitElement {
       return html``;
     }
 
-    const spools = ams.spools;
     const active = show_active && ams.active;
-    const spoolWidth = 10;
-    const gap = 4;
-    const totalWidth = (spoolWidth * spools.length) + (gap * (spools.length - 1)) + 4;
+    // AMS 3H/3P units are condensed into back and front rows, as laid out on the unit
+    const ams3h3p = ams.ams3h3pLayout;
+    const rows: string[][] = ams3h3p
+      ? [
+          [...ams3h3p.back, ...(ams3h3p.dryBox?.spools ?? [])].map(s => s.entity_id),
+          ams3h3p.front.map(s => s.entity_id),
+        ]
+      : [ams.spools];
+    const spoolWidth = ams3h3p ? 8 : 10;
+    const spoolHeight = ams3h3p ? 7 : 16;
+    const rowStep = ams3h3p ? 9 : 0;
+    const gap = ams3h3p ? 2 : 4;
+    const columns = Math.max(...rows.map(r => r.length));
+    const totalWidth = (spoolWidth * columns) + (gap * (columns - 1)) + 4;
 
     const svgString = `
       <svg viewBox="0 0 ${totalWidth} 20" width="${totalWidth}" height="20">
@@ -1247,30 +1305,31 @@ export class A1ScreenCard extends LitElement {
             stroke-width="2"
             rx="1" ry="1"/>
         ` : ''}
-        ${spools.map((spool, i) => {
+        ${rows.map((spools, row) => spools.map((spool, i) => {
           const color = this._hass.states[spool].attributes.color;
           const isEmpty = this._hass.states[spool].attributes.empty;
-          const x = 2 + (i * (spoolWidth + gap));
+          const x = 2 + (i * (spoolWidth + gap)) + ((columns - spools.length) * (spoolWidth + gap)) / 2;
+          const y = 2 + (row * rowStep);
           return `
             <rect
-              x="${x}" y="2"
-              width="${spoolWidth}" height="16"
+              x="${x}" y="${y}"
+              width="${spoolWidth}" height="${spoolHeight}"
               fill="${color}"
               stroke="#808080"
               stroke-width="1"/>
             ${isEmpty ? `
               <line
-                x1="${x + 1}" y1="3"
-                x2="${x + spoolWidth - 1}" y2="18"
+                x1="${x + 1}" y1="${y + 1}"
+                x2="${x + spoolWidth - 1}" y2="${y + spoolHeight - 1}"
                 stroke="#808080"
                 stroke-width="1"/>
               <line
-                x1="${x + 1}" y1="18"
-                x2="${x + spoolWidth - 1}" y2="3"
+                x1="${x + 1}" y1="${y + spoolHeight - 1}"
+                x2="${x + spoolWidth - 1}" y2="${y + 1}"
                 stroke="#808080"
                 stroke-width="1"/>
             ` : ''}`;
-        }).join('')}
+        }).join('')).join('')}
       </svg>
     `;
 
@@ -1281,27 +1340,31 @@ export class A1ScreenCard extends LitElement {
     const ENTITYLIST: string[] = [
       "active_ams",
       "ams_temp",
-      "temp",             // Node-RED only
       "custom_humidity",
       "humidity_index",
-      "humidity_level",   // Node-RED only
-      "tray_0",           // Node-RED only
       "tray_1",
       "tray_2",
       "tray_3",
       "tray_4",
+      "tray_5",           // AMS 3H and AMS 3P only, as are trays 6-9
+      "tray_6",
+      "tray_7",
+      "tray_8",
+      "tray_9",
       "external_spool",
     ];
 
     const amsList: string[] = helpers.getAttachedDeviceIds(this._hass, this._device_id);
     const externalSpools: AMS[] = [];
+    const builtList: AMS[] = [];
+    this.#amsIncomplete = false;
 
     amsList.forEach(ams_device_id => {
       var device = this._hass.devices[ams_device_id];
       var entities = helpers.getBambuDeviceEntities(this._hass, ams_device_id, ENTITYLIST);
       var spools: string[] = [];
 
-      // Not every attached device is an AMS or external spool (e.g. the H2C's hotend rack),
+      // Not every attached device is an AMS or external spool (e.g. the H2C's multi-tool unit),
       // so skip anything without an active_ams entity instead of throwing.
       if (!entities["active_ams"]?.entity_id) {
         return;
@@ -1319,15 +1382,28 @@ export class A1ScreenCard extends LitElement {
           });
         }
       } else {
-        if (entities["tray_1"]?.entity_id) spools.push(entities["tray_1"].entity_id);
-        if (entities["tray_2"]?.entity_id) spools.push(entities["tray_2"].entity_id);
-        if (entities["tray_3"]?.entity_id) spools.push(entities["tray_3"].entity_id);
-        if (entities["tray_4"]?.entity_id) spools.push(entities["tray_4"].entity_id);
+        const isAms3h3p = device.model in AMS_3H_3P_TRAYS;
+        const trayCount = isAms3h3p ? AMS_3H_3P_TRAYS[device.model] : 4;
+        const trays: { tray: number; spool: { entity_id: string } }[] = [];
+        for (let n = 1; n <= trayCount; n++) {
+          const entity_id = entities[`tray_${n}`]?.entity_id;
+          if (entity_id) {
+            spools.push(entity_id);
+            trays.push({ tray: n, spool: { entity_id } });
+          }
+        }
 
-        this._amsList.push({
+        const ams3h3pLayout = isAms3h3p
+          ? layoutAms3h3p(device.model, trays, findAmsZones(this._hass, ams_device_id))
+          : undefined;
+        // Tray attributes and zones are missing while the printer is unavailable
+        if (spools.length === 0 || (isAms3h3p && !ams3h3pLayout)) this.#amsIncomplete = true;
+
+        builtList.push({
           device_id: ams_device_id,
           active: active,
           spools: spools,
+          ams3h3pLayout,
         });
       }
     });
@@ -1336,7 +1412,7 @@ export class A1ScreenCard extends LitElement {
     externalSpools.sort((a, b) =>
       a.spools[0].localeCompare(b.spools[0])
     );
-    this._amsList.push(...externalSpools);
+    this._amsList = [...builtList, ...externalSpools];
 
     // Set selected AMS to the active one, or default to first if none are active
     const activeIndex = this._amsList.findIndex(ams => ams.active);

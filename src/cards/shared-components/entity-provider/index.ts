@@ -25,15 +25,19 @@ const ENTITIES: string[] = [
   "developer_lan_mode",
   "door_open",
   "end_time",
+  "exhaust_fan",
+  "exhaust_fan_speed",
   "humidity",
   "hybrid_mode_blocks_control",
   "image|p1p_camera",
   "mqtt_connection_mode",
   "mqtt_encryption",
-  "model_download_percentage", // Node red does not have
+  "model_download_percentage",
   "nozzle_temp",
+  "part_fan",
+  "part_fan_speed",
   "pause",
-  "pick_image", // Node red does not have
+  "pick_image",
   "power",
   "p1s_upgrade_installed",
   "print_progress",
@@ -42,7 +46,9 @@ const ENTITIES: string[] = [
   "printing_speed", // Select - note the unique id is inconsistent as '..._Speed'
   "remaining_time",
   "resume",
-  "skipped_objects", // Node red does not have
+  "right_aux_fan",
+  "right_aux_fan_speed",
+  "skipped_objects",
   "speed_profile", // Sensor
   "stage",
   "stop",
@@ -53,24 +59,17 @@ const ENTITIES: string[] = [
   "total_layers",
 ];
 
-const NODEREDENTITIES: { [key: string]: string } = {
-  bed_target_temperature: "target_bed_temp",
-  bed_temperature: "bed_temp",
-  "^fan.*big_fan1$": "aux_fan",
-  "^fan.*big_fan2$": "chamber_fan",
-  chamber_temperature: "chamber_temp",
-  door: "door_open",
-  nozzle_target_temperature: "target_nozzle_temp",
-  nozzle_temperature: "nozzle_temp",
-  print_preview: "cover_image",
-  print_remaining_time: "remaining_time",
-  set_bed_temp: "target_bed_temperature",
-  set_nozzle_temp: "target_nozzle_temperature",
-  pause_print: "pause",
-  resume_print: "resume",
-  "^select.*_speed$": "printing_speed",
-  "^sensor.*_speed$": "speed_profile",
-  stop_print: "stop",
+// Models whose fans the integration names as the printer does. The cards show them as the fans
+// they know.
+const FAN_ALIASES: { [model: string]: { [entity: string]: string } } = {
+  P3C: {
+    part_fan: "cooling_fan",
+    part_fan_speed: "cooling_fan_speed",
+    right_aux_fan: "aux_fan",
+    right_aux_fan_speed: "aux_fan_speed",
+    exhaust_fan: "chamber_fan",
+    exhaust_fan_speed: "chamber_fan_speed",
+  },
 };
 
 export default class EntityProvider extends LitElement {
@@ -111,14 +110,12 @@ export default class EntityProvider extends LitElement {
   }
 
   private _resolveDeviceEntities(): { [key: string]: helpers.Entity } {
-    const entityList = ENTITIES.concat(Object.keys(NODEREDENTITIES));
-    const entities = helpers.getBambuDeviceEntities(this._hass, this._device_id, entityList);
+    const entities = helpers.getBambuDeviceEntities(this._hass, this._device_id, ENTITIES);
 
-    // Override the entity list with the Node-RED entities if configured.
-    for (const e in NODEREDENTITIES) {
-      const target = NODEREDENTITIES[e];
-      if (entities[e]) {
-        entities[target] = entities[e];
+    const fanAliases = FAN_ALIASES[this._hass.devices?.[this._device_id!]?.model] ?? {};
+    for (const [entity, alias] of Object.entries(fanAliases)) {
+      if (entities[entity]) {
+        entities[alias] = entities[entity];
       }
     }
 

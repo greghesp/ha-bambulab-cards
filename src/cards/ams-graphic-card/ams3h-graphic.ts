@@ -4,12 +4,23 @@
  * This is an isolated Lit view; no reference runtime is loaded.
  */
 import { html, LitElement, nothing } from "lit";
-import { property } from "lit/decorators.js";
+import { property, state } from "lit/decorators.js";
+import { keyed } from "lit/directives/keyed.js";
 import { customElement } from "../../utils/custom-element";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
-import { esc, isBlankColor, TRANSLUCENT_COLOR } from "./geo";
+import { esc, trayIsEmpty } from "./geo";
 import * as helpers from "../../utils/helpers";
-import { findAmsZones } from "../ams-card/zones";
+import { findAmsZones, findDryBoxZone } from "../ams-card/zones";
+import { renderSpoolGauge } from "../shared-components/spool/spool-gauge";
+import "../shared-components/ams-popup/ams-popup";
+import {
+  PHOTO_STYLES,
+  PhotoReading,
+  PhotoTool,
+  AMS3H3P_PHOTO,
+  renderAms3h3pPhoto,
+  thermometerIcon,
+} from "./ams3h3p-photo";
 import {
   connectedNozzleLabel,
   findConnectedNozzleEntity,
@@ -47,6 +58,38 @@ const A2P_MESSAGES = {
     zh: "烘干中",
     en: "Drying",
   },
+  chamber: {
+    zh: "料仓",
+    en: "Chamber",
+  },
+  dryBox: {
+    zh: "干燥箱",
+    en: "Dry box",
+  },
+  slots: {
+    zh: "槽位",
+    en: "slots",
+  },
+  tool: {
+    zh: "工具头",
+    en: "Tool",
+  },
+  noFilament: {
+    zh: "无耗材",
+    en: "no filament",
+  },
+  noTool: {
+    zh: "无工具头",
+    en: "no tool",
+  },
+  mounted: {
+    zh: "已装载",
+    en: "on the toolhead",
+  },
+  docked: {
+    zh: "已停靠",
+    en: "docked",
+  },
 };
 function a2pLanguage(hass) {
   const language =
@@ -61,16 +104,19 @@ const ams3hAvailable = (s) =>
   !!s && !["unknown", "unavailable"].includes(s.state) && !s.attributes?.restored;
 const ams3hValidColor = (c) => typeof c === "string" && /^#[\da-f]{6}([\da-f]{2})?$/i.test(c);
 const ams3hTrue = (v) => v === true || v === "true";
+// Studio alternates front/back trays along a common tool axis.
+function ams3h3pSlotX(number, count) {
+  return 284 + ((number - 1) * 832) / (count - 1);
+}
+function visibleFilamentColor(color) {
+  return /^#00000000$/i.test(color) ? "#dfe8ec" : ams3hValidColor(color) ? color : "#888888";
+}
 function ams3hSlotData(state, entity, number, hass) {
   const a = state?.attributes || {};
   const offline = !ams3hAvailable(state);
-  const empty =
-    !offline &&
-    (ams3hTrue(a.unknown) ||
-      ams3hTrue(a.empty) ||
-      a.type === "Empty" ||
-      (isBlankColor(a.color) && !a.type));
+  const empty = !offline && trayIsEmpty(state);
   const remain = a.remain == null ? -1 : Number(a.remain);
+  const pct = Number.isFinite(remain) && remain >= 0 ? `${Math.min(100, remain)}%` : "";
   const amount =
     !Number.isFinite(remain) || remain < 0 ? 95 : 20 + Math.max(0, Math.min(100, remain)) * 0.75;
   return {
@@ -79,23 +125,20 @@ function ams3hSlotData(state, entity, number, hass) {
     offline,
     empty,
     amount,
+    pct,
     name: a.name || a.type || "",
     material: offline
       ? a2pText(hass, "offline")
       : empty
         ? a2pText(hass, "emptySlot")
-        : a.type || a2pText(hass, "unknownMaterial"),
-    color: isBlankColor(a.color)
-      ? TRANSLUCENT_COLOR
-      : ams3hValidColor(a.color)
-        ? a.color
-        : "#888888",
+        : ams3hTrue(a.unknown) || !a.type || a.type === "?"
+          ? a2pText(hass, "unknownMaterial")
+          : a.type,
+    color: visibleFilamentColor(a.color),
     colors: Array.isArray(a.cols)
-      ? a.cols
-          .filter(ams3hValidColor)
-          .map((c) => (isBlankColor(c) ? TRANSLUCENT_COLOR : c))
-          .slice(0, 8)
+      ? a.cols.filter(ams3hValidColor).map(visibleFilamentColor).slice(0, 8)
       : [],
+    remainKnown: Number.isFinite(remain) && remain >= 0,
     remaining:
       Number.isFinite(remain) && remain >= 0
         ? `${Math.min(100, remain)}%`
@@ -127,7 +170,7 @@ function ams3hActiveNumber(state, cfg) {
   const match = value.match(/^(?:tray_)?([1-9])$/);
   if (match) return Number(match[1]);
   const slot = Number(state.attributes?.slot);
-  if (Number.isInteger(slot) && slot >= 1 && slot <= 9) return slot;
+  if (Number.isInteger(slot) && slot >= 1 && slot <= cfg.trays.length) return slot;
   // HA 的 active_tray.state 可能是材料名；用料卷身份匹配，不能按颜色/名字猜。
   const uuid = String(state.attributes?.tray_uuid || "")
     .replace(/-/g, "")
@@ -149,8 +192,13 @@ const ams3hText = (x, y, value, size = 24, attrs = "") =>
 
 @customElement("bambu-lab-ams3h-graphic")
 export class Ams3hGraphic extends LitElement {
+  @property({ attribute: false }) slotCount = 9;
+  @property({ attribute: false }) gauge = false;
   @property({ attribute: false }) _hass: any;
   @property({ attribute: false }) _config: any;
+  @property({ type: Boolean }) hideControls = false;
+  // The tray whose filament popup is open; the popup reads its tray when first rendered
+  @state() private _popupEntity = "";
   private _zoneResizeObserver?: ResizeObserver;
   connectedCallback() {
     super.connectedCallback();
@@ -166,17 +214,52 @@ export class Ams3hGraphic extends LitElement {
   }
   protected render() {
     if (!this._hass || !this._config) return nothing;
-    const r: any = {};
+    const r: any = { count: this.slotCount };
     this._resolveAms3h(r, this._hass.devices?.[this._config.ams]);
     const states = this._hass.states;
-    const slots = r.trays.map((id, i) => ams3hSlotData(states[id], id, i + 1, this._hass));
+    const slots = r.trays.map((id, i) => ({
+      ...ams3hSlotData(states[id], id, i + 1, this._hass),
+      count: r.count,
+    }));
     const printing = states[r.printStatusEntity];
-    let active =
-      ams3hAvailable(printing) && ["prepare", "running"].includes(printing.state)
-        ? ams3hActiveNumber(states[r.activeEntity], { trays: r.trays, states })
-        : 0;
-    if (active && (slots[active - 1].offline || slots[active - 1].empty)) active = 0;
-    return html`${unsafeHTML(this._renderAms3h(r, slots, active))}${this._renderNozzleBadge()}`;
+    let active = 0;
+    if (ams3hAvailable(printing) && ["prepare", "running", "pause"].includes(printing.state)) {
+      const mounted = r.tools.findIndex(
+        (id) => ams3hAvailable(states[id]) && states[id].state === "mounted"
+      );
+      const tray = ams3hActiveNumber(states[r.activeEntity], { trays: r.trays, states });
+      active =
+        mounted >= 0
+          ? mounted + 1
+          : tray ||
+            slots.find((slot) => ams3hTrue(states[slot.entity]?.attributes?.active))?.number ||
+            0;
+    }
+    if (!slots[active - 1] || slots[active - 1].offline || slots[active - 1].empty) active = 0;
+    const body = this.gauge
+      ? this._renderAms3h(r, slots, active)
+      : this._renderAms3hPhoto(r, slots, active);
+    const title =
+      this._config.show_title !== false &&
+      typeof this._config.subtitle === "string" &&
+      this._config.subtitle.trim();
+    const titleMarkup = title
+      ? `<div class="ams3h-title">${esc(this._config.subtitle.trim())}</div>`
+      : "";
+    const titleStyle =
+      ".ams3h-title{display:flex;flex:none;box-sizing:border-box;align-items:center;width:100%;height:32px;padding:0 16px;overflow:hidden;color:var(--primary-text-color,#fff);font:500 15px/20px var(--ha-font-family-body,Arial,sans-serif);text-align:left;text-overflow:ellipsis;white-space:nowrap}";
+    const titledBody = body
+      .replace("</style>", `${titleStyle}</style>`)
+      .replace("<ha-card>", `<ha-card>${titleMarkup}`);
+    return html`${unsafeHTML(titledBody)}${this._config.show_nozzle !== false ? this._renderNozzleBadge() : nothing}${this._popupEntity
+      ? keyed(this._popupEntity, html`<ams-popup
+          id="filament-popup"
+          style="position:fixed;left:-200vw;width:1px;height:1px"
+          .hass=${this._hass}
+          .entity_id=${this._popupEntity}
+          .hideControls=${this.hideControls}
+        ></ams-popup>`)
+      : nothing}`;
   }
 
   /* Which nozzle this AMS feeds, on printers with two: top right, above the zone reading */
@@ -200,12 +283,37 @@ export class Ams3hGraphic extends LitElement {
       .composedPath()
       .find((el) => el instanceof Element && el.hasAttribute("data-entity")) as Element | undefined;
     const entityId = slot?.getAttribute("data-entity");
-    if (!entityId) return;
+    if (!entityId) {
+      // Print tools open the tool's own more-info dialog
+      const tool = event
+        .composedPath()
+        .find((el) => el instanceof Element && el.hasAttribute("data-more-info")) as
+        | Element
+        | undefined;
+      const toolEntity = tool?.getAttribute("data-more-info");
+      if (!toolEntity) return;
+      event.preventDefault();
+      this.dispatchEvent(
+        new CustomEvent("hass-more-info", {
+          detail: { entityId: toolEntity },
+          bubbles: true,
+          composed: true,
+        })
+      );
+      return;
+    }
     event.preventDefault();
-    this.dispatchEvent(
-      new CustomEvent("ams3h-filament", { detail: { entityId }, bubbles: true, composed: true })
-    );
+    this._openPopup(entityId);
   };
+  private async _openPopup(entityId: string) {
+    this._popupEntity = entityId;
+    await this.updateComplete;
+    const popup = this.renderRoot.querySelector<any>("#filament-popup");
+    await popup?.updateComplete;
+    popup?.shadowRoot
+      ?.querySelector(".popup-action-container")
+      ?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+  }
   _deviceEntities(deviceId) {
     if (!deviceId || !this._hass || !this._hass.entities) return [];
     const out: string[] = [];
@@ -222,43 +330,48 @@ export class Ams3hGraphic extends LitElement {
     const trayEntities = helpers.getBambuDeviceEntities(
       this._hass,
       cfg.ams,
-      Array.from({ length: 9 }, (_, i) => `tray_${i + 1}`)
+      Array.from({ length: r.count }, (_, i) => `tray_${i + 1}`)
     );
     // 空槽/缺实体必须保留原槽号，不因数组 filter 发生错位。
     r.trays = Array.from(
-      { length: 9 },
-      (_, i) =>
-        cfg.ams3h_trays?.[i] ||
-        trayEntities[`tray_${i + 1}`]?.entity_id ||
-        ""
+      { length: r.count },
+      (_, i) => trayEntities[`tray_${i + 1}`]?.entity_id || ""
     );
+    const ambient = helpers.getBambuDeviceEntities(this._hass, cfg.ams, ["ams_temp", "humidity"]);
+    r.ambient = {
+      temperature: cfg.custom_temperature || ambient.ams_temp?.entity_id || "",
+      humidity: cfg.custom_humidity || ambient.humidity?.entity_id || "",
+    };
+    const dryBoxZone = r.count === 9 ? findDryBoxZone(zones) || zones[0] : undefined;
     r.zones = [1, 2].map((z) =>
       ["temperature", "humidity"].reduce(
         (zone, key) => {
           const translatedZone = zones.find((candidate) => candidate.zone === z);
+          const usesDryBoxOverride = r.count === 9 && dryBoxZone?.zone === z;
           const configured =
             cfg["zone_" + z + "_" + key + "_entity"] ||
-            (z === 1 && key === "temperature"
+            (usesDryBoxOverride && key === "temperature"
               ? cfg.custom_temperature
-              : z === 1 && key === "humidity"
+              : usesDryBoxOverride && key === "humidity"
                 ? cfg.custom_humidity
                 : "");
           const translatedEntity = translatedZone?.[key as "temperature" | "humidity"];
-          zone[key] = configured || translatedEntity?.entity_id || "";
+          const fallback = usesDryBoxOverride && key === "humidity" ? r.ambient.humidity : "";
+          zone[key] = configured || translatedEntity?.entity_id || fallback;
           return zone;
         },
-        {} as Record<string, string>
+        { zone: z, slots: zones.find((candidate) => candidate.zone === z)?.slots ?? [] } as Record<string, any>
       )
     );
     const remainingEntity = helpers.getBambuDeviceEntities(this._hass, cfg.ams, [
       "remaining_drying_time",
     ]).remaining_drying_time;
-    r.remainingDryingTimeEntity = remainingEntity?.entity_id || "";
+    r.remaining = remainingEntity?.entity_id || "";
     const parent = dev?.via_device_id;
     const parentEntities = parent
       ? helpers.getBambuDeviceEntities(this._hass, parent, ["active_tray", "print_status"])
       : {};
-    r.activeEntity = cfg.active_tray_entity || parentEntities.active_tray?.entity_id || "";
+    r.activeEntity = parentEntities.active_tray?.entity_id || "";
     r.printStatusEntity = parentEntities.print_status?.entity_id || "";
     const toolDeviceIds = parent
       ? [
@@ -268,7 +381,7 @@ export class Ams3hGraphic extends LitElement {
             .map((device) => device.id),
         ]
       : [];
-    const toolKeys = Array.from({ length: 9 }, (_, i) => `hotend_rack_printtool_${i + 1}`);
+    const toolKeys = Array.from({ length: r.count }, (_, i) => `hotend_rack_printtool_${i + 1}`);
     const toolMatches = new Map<number, string[]>();
     for (const deviceId of toolDeviceIds) {
       const entities = helpers.getBambuDeviceEntities(this._hass, deviceId, toolKeys, "tool");
@@ -277,16 +390,20 @@ export class Ams3hGraphic extends LitElement {
         if (entityId) toolMatches.set(i + 1, [...(toolMatches.get(i + 1) || []), entityId]);
       });
     }
-    r.tools = Array.from({ length: 9 }, (_, i) => {
+    r.tools = Array.from({ length: r.count }, (_, i) => {
       const matches = toolMatches.get(i + 1) || [];
       return matches.length === 1 ? matches[0] : "";
     });
   }
 
-  static humidityIcon(state, attrs = "") {
+  static humidityIcon(state, attrs = "", size = 19) {
     const solid = state !== "" && Number.isFinite(Number(state)) && Number(state) > 20;
     return (
-      '<svg class="ic humidity-icon" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" ' +
+      '<svg class="ic humidity-icon" viewBox="0 0 24 24" width="' +
+      size +
+      '" height="' +
+      size +
+      '" aria-hidden="true" ' +
       attrs +
       ">" +
       '<path d="M12 3.3c3.3 4.4 6.2 7.6 6.2 10.8a6.2 6.2 0 1 1-12.4 0C5.8 10.9 8.7 7.7 12 3.3Z" fill="' +
@@ -296,7 +413,11 @@ export class Ams3hGraphic extends LitElement {
     );
   }
 
-  _ams3hDrying(z) {
+  static temperatureIcon(x, y, size = 28) {
+    return thermometerIcon(x, y, size, "#e53935");
+  }
+
+  _ams3hDrying(z, fallbackSlots = [6, 8]) {
     const entities = ["temperature", "humidity", "remaining_drying_time"]
       .map((key) => this._hass.states[z[key]])
       .filter(ams3hAvailable);
@@ -304,7 +425,7 @@ export class Ams3hGraphic extends LitElement {
       .map((e) => e.attributes?.dry_setting?.dry_duration)
       .find((v) => v != null);
     const slotEntity = entities.find((e) => e.attributes?.slots !== undefined);
-    const slots = slotEntity ? slotEntity.attributes.slots : [6, 8];
+    const slots = slotEntity ? slotEntity.attributes.slots : fallbackSlots;
     return {
       active: Number(duration) > 0,
       slots: new Set(
@@ -312,12 +433,161 @@ export class Ams3hGraphic extends LitElement {
       ),
     };
   }
-  _ams3hZone(z, number, x) {
+  _ams3hZoneValue(z, key, unit) {
+    const states = this._hass.states;
+    const entity = states[z[key]];
+    if (!ams3hAvailable(entity)) return "—";
+    const sensorUnit = entity.attributes?.unit_of_measurement || unit;
+    if (key === "temperature") {
+      return helpers.getFormattedEntityState(this._hass, z[key]);
+    }
+    if (key !== "remaining_drying_time") {
+      return this._hass.formatEntityState(entity).replace(/\s/g, "");
+    }
+    const amount = Number(entity.state);
+    if (!Number.isFinite(amount)) return entity.state + sensorUnit;
+    if (
+      amount >= 0 &&
+      amount < 1 &&
+      ["h", "hr", "hrs", "hour", "hours"].includes(String(sensorUnit).toLowerCase())
+    ) {
+      return `${Math.round(amount * 60)}m`;
+    }
+    return `${Number(amount.toFixed(1))}${sensorUnit}`;
+  }
+
+  /* Photo style: the AMS cut from a photo of its printer, see ams3h3p-photo.ts */
+  _renderAms3hPhoto(r, slots, active) {
+    const hass = this._hass,
+      cfg = this._config;
+    const geo = AMS3H3P_PHOTO[r.count === 7 ? "ams3p" : "ams3h"];
+    const panels = this._ams3h3pPanels(r);
+    const dryerPanel = panels.find((p) => p?.dryer);
+    const drying = this._ams3hDrying(dryerPanel?.zone || {}, r.count === 9 ? [6, 8] : []);
+    const reading = (panel): PhotoReading | null => {
+      if (!panel) return null;
+      const z = panel.zone;
+      if (!panel.dryer) {
+        return {
+          title: a2pText(hass, "chamber"),
+          temperature: this._ams3hZoneValue(z, "temperature", "°C"),
+          humidity: this._ams3hZoneValue(z, "humidity", "%"),
+        };
+      }
+      const remaining = hass.states[z.remaining_drying_time];
+      const countdown =
+        drying.active && ams3hAvailable(remaining) && Number(remaining.state) > 0
+          ? this._ams3hZoneValue(z, "remaining_drying_time", "")
+          : "";
+      const dryList = [...drying.slots].sort((a, b) => a - b).join(", ");
+      return {
+        // While drying, the countdown replaces the slot list (the slots are framed instead)
+        title: `${a2pText(hass, "dryBox")}${dryList && !countdown ? ` · ${a2pText(hass, "slots")} ${dryList}` : ""}`,
+        temperature: this._ams3hZoneValue(z, "temperature", "°C"),
+        humidity: this._ams3hZoneValue(z, "humidity", "%"),
+        extra: countdown ? `${a2pText(hass, "dryingStatus")} ${countdown}` : undefined,
+        drying: drying.active,
+        dryer: true,
+      };
+    };
+    const tools: PhotoTool[] = r.tools.map((id, i) => {
+      const st = hass.states[id];
+      const a = st?.attributes || {};
+      const available = ams3hAvailable(st);
+      const diameter = Number(a.nozzle_diameter);
+      const loaded =
+        available &&
+        st.state !== "empty" &&
+        a.ams_slot != null &&
+        ams3hValidColor(a.color) &&
+        !/^#00000000$/i.test(a.color);
+      const stateText =
+        st?.state === "mounted"
+          ? a2pText(hass, "mounted")
+          : st?.state === "docked"
+            ? a2pText(hass, "docked")
+            : st?.state === "empty"
+              ? a2pText(hass, "noTool")
+              : a2pText(hass, "offline");
+      const nozzle = Number.isFinite(diameter) && diameter > 0 ? `${diameter} mm` : "";
+      const filament = loaded
+        ? `${a.filament_name || a.filament_type || ""}${a.ams_slot != null ? ` (${a.ams_slot})` : ""}`
+        : a2pText(hass, "noFilament");
+      return {
+        entity: id,
+        number: i + 1,
+        state: available ? st.state : "unavailable",
+        diameter:
+          available && st.state !== "empty" && Number.isFinite(diameter) && diameter > 0
+            ? String(diameter)
+            : "",
+        loaded,
+        color: loaded ? a.color : "",
+        title: [`${a2pText(hass, "tool")} ${i + 1}`, nozzle, filament, stateText]
+          .filter(Boolean)
+          .join(" · "),
+      };
+    });
+    const svg = renderAms3h3pPhoto(
+      geo,
+      {
+        slots,
+        active,
+        dryingSlots: drying.active ? drying.slots : new Set<number>(),
+        showLabels: cfg.show_labels !== false,
+        showRemaining: cfg.show_remaining !== false,
+        showEmptyLabel: !!cfg.show_empty_label,
+        readings: [reading(panels[0]), reading(panels[1])],
+        tools,
+        ariaLabel: `${r.count === 7 ? "AMS-3P" : "AMS-3H"}${a2pText(hass, "spoolStatus")}`,
+      },
+      a2pText(hass, "inUse")
+    );
+    return `<style>
+      :host{display:block;position:relative}
+      ha-card{display:block;padding:12px;box-sizing:border-box;overflow:hidden}
+      .nozzle-badge{position:absolute;top:10px;right:14px;z-index:2}
+      ${PHOTO_STYLES}
+      </style><ha-card>${svg}</ha-card>`;
+  }
+
+  _ams3h3pPanels(r) {
+    if (r.count === 9) {
+      const dryBoxZone = findDryBoxZone(r.zones) || r.zones[0];
+      const chamberZone = r.zones.find((zone) => zone !== dryBoxZone) || r.zones[1];
+      const dryer = {
+        ...dryBoxZone,
+        remaining_drying_time: dryBoxZone?.remaining_drying_time || r.remaining,
+      };
+      return [
+        { zone: chamberZone, dryer: false },
+        { zone: dryer, dryer: true },
+      ];
+    }
+    // The optional 3P dryer covers two reported slots. Without that evidence
+    // show only ambient telemetry; absent sensors must not imply a dryer.
+    const dryer = r.zones.find((z) => {
+      const slots = [...this._ams3hDrying(z, []).slots];
+      return slots.length === 2 && slots.every((n) => n <= r.count && n % 2 === 0);
+    });
+    const chamber = r.zones.find((z) => z !== dryer && (z.temperature || z.humidity));
+    const ambient = chamber || r.ambient;
+    const air = ambient.temperature || ambient.humidity ? { zone: ambient, dryer: false } : null;
+    if (!dryer) return [air, null];
+    const panel = {
+      zone: { ...dryer, remaining_drying_time: dryer.remaining_drying_time || r.remaining },
+      dryer: true,
+    };
+    const left = Math.min(...this._ams3hDrying(dryer, []).slots) === 2;
+    return left ? [panel, air] : [air, panel];
+  }
+  _ams3hZone(z, number, x, isDryingZone) {
     const states = this._hass.states;
     const value = (key, unit) => {
       const entity = states[z[key]];
       if (!ams3hAvailable(entity)) return "—";
       const sensorUnit = entity.attributes?.unit_of_measurement || unit;
+      if (key === "temperature") return this._hass.formatEntityState(entity).replace(/\s/g, "");
       if (key !== "remaining_drying_time") return entity.state + sensorUnit;
       const amount = Number(entity.state);
       if (!Number.isFinite(amount)) return entity.state + sensorUnit;
@@ -330,7 +600,6 @@ export class Ams3hGraphic extends LitElement {
       }
       return `${Number(amount.toFixed(1))}${sensorUnit}`;
     };
-    const isDryingZone = number === 2; // 右侧为 zone_1；左侧整舱 zone_2 不显示烘干信息。
     const heating = isDryingZone && this._ams3hDrying(z).active;
     const remaining = states[z.remaining_drying_time];
     const drying =
@@ -348,47 +617,39 @@ export class Ams3hGraphic extends LitElement {
       ") translate(" +
       -x +
       ' -86)">' +
-      (heating
+      (isDryingZone
         ? ams3hText(
             x + 8 / zoneScale,
             106,
             a2pText(this?._hass, "dryingZone"),
-            20,
+            16,
             'class="zone-title"'
           )
         : "") +
       '<g class="zone-humidity"' +
-      (isDryingZone
-        ? ' data-spool-edge="1099"'
-        : ' data-right="' + (x + 109.08 / zoneScale) + '"') +
+      (isDryingZone ? ' data-center="' + (x + 109.08 / zoneScale / 2) + '"' : "") +
       ">" +
-      Ams3hGraphic.humidityIcon(
-        states[z.humidity]?.state,
-        'x="' + (x + 1) + '" y="130" data-x="' + (x + 1) + '"'
-      ) +
-      ams3hText(x + 28, 150, value("humidity", "%"), 30) +
+      Ams3hGraphic.humidityIcon(states[z.humidity]?.state, 'x="' + (x + 1) + '" y="130"', 24) +
+      ams3hText(x + 30, 150, value("humidity", "%"), 23) +
       "</g>" +
+      Ams3hGraphic.temperatureIcon(x + 1, 166, 24) +
       ams3hText(
-        isDryingZone ? x : x + 109.08 / zoneScale,
+        x + 30,
         188,
         value("temperature", "°C"),
         23,
-        'class="zone-temperature"' +
-          (isDryingZone ? "" : ' text-anchor="end"') +
-          (heating ? ' style="fill:var(--a2p-drying-temperature)"' : "")
+        'text-anchor="start" class="zone-temperature"' + (heating ? ' style="fill:var(--a2p-drying-temperature)"' : "")
       ) +
-      (drying ? ams3hText(x, 222, drying, 26, 'class="zone-time"') : "") +
+      (drying ? ams3hText(x, 222, drying, 17, 'class="zone-time"') : "") +
       "</g>"
     );
   }
   _renderAms3h(r, slots, active) {
-    const dryingZone = {
-      ...r.zones[0],
-      remaining_drying_time: r.remainingDryingTimeEntity,
-    };
-    const drying = this._ams3hDrying(dryingZone);
+    const panels = this._ams3h3pPanels(r);
+    const dryer = panels.find((p) => p?.dryer);
+    const drying = this._ams3hDrying(dryer?.zone || {}, r.count === 9 ? [6, 8] : []);
     return `<style>
-      :host{display:block;height:100%;position:relative;
+      :host{display:block;position:relative;
         --a2p-panel:var(--ha-card-background,var(--card-background-color,#242424));
         --a2p-slot-outline:color-mix(in srgb,var(--secondary-text-color,#888) 72%,var(--a2p-panel));
         --a2p-text:var(--primary-text-color,#ddd);
@@ -396,17 +657,17 @@ export class Ams3hGraphic extends LitElement {
         --a2p-accent:var(--primary-color,#bbf747);
         --a2p-warm:var(--ams3h-drying-color,var(--warning-color,#ffa340));
         --a2p-drying-temperature:var(--ams3h-drying-temperature-color,var(--error-color,#ff4d4f));
-      }ha-card{display:flex;flex-direction:column;justify-content:center;height:100%;min-height:312px;padding:12px 0;box-sizing:border-box;overflow:hidden;background:var(--a2p-panel);border:0;border-radius:16px}
+      }ha-card{display:flex;flex-direction:column;justify-content:flex-start;min-height:0;padding:0;box-sizing:border-box;overflow:hidden;background:var(--a2p-panel);border:0;border-radius:16px}
       .art{display:block;flex:none;width:100%;height:auto;aspect-ratio:1096/532;color:var(--a2p-text);font-family:var(--ha-font-family-body,"Segoe UI","Microsoft YaHei",sans-serif)}
       text{fill:currentColor;pointer-events:none}.slot{color:#ddd;cursor:pointer}.slot-frame{fill:#131313;stroke:var(--a2p-slot-outline);stroke-width:1;vector-effect:non-scaling-stroke}
       .slot-number{fill:#404040;stroke:#777;stroke-width:.6;vector-effect:non-scaling-stroke}
       .dimmed > .slot-frame,.dimmed > .slot-number{opacity:1}
-      .slot.active .slot-frame{stroke:#eee}.dimmed{opacity:1}.dimmed > :not(text):not(.slot-frame):not(.slot-number):not(.drying-indicator):not(.drying-frame):not(.spool),.dimmed.empty > .spool,.dimmed.offline > .spool{opacity:.32}.offline{color:#888}
+      .slot.active .slot-frame{stroke:var(--a2p-text)}.dimmed{opacity:1}.dimmed > :not(text):not(.slot-frame):not(.slot-number):not(.drying-indicator):not(.drying-frame):not(.spool),.dimmed.empty > .spool,.dimmed.offline > .spool{opacity:.32}.offline{color:#888}
       .tube{fill:none;stroke:var(--a2p-secondary);stroke-width:4;stroke-dasharray:8 8}.feed.active .tube{stroke:var(--feed-color);stroke-width:6;stroke-dasharray:none}
       .tool-frame{fill:none;stroke:transparent}.feed.active .tool-frame{stroke:var(--a2p-text);stroke-width:2;vector-effect:non-scaling-stroke}
       .feed.active .tool > path:not(:last-child){stroke:var(--a2p-text);stroke-width:1.5}.tool-filament{fill:none;stroke:var(--feed-color);stroke-width:6;stroke-linecap:round}
       .tool > path:not(:last-child){stroke:var(--a2p-text);stroke-width:1;stroke-linejoin:round}.zone{color:var(--a2p-text)}
-      .nozzle-sizes{transform:translateY(10px);display:block;flex:none;width:100%;height:auto;aspect-ratio:1096/44;color:var(--a2p-text);font-family:var(--ha-font-family-body,"Segoe UI","Microsoft YaHei",sans-serif)}
+      .nozzle-sizes{display:block;flex:none;width:100%;height:auto;margin:10px 0 4px;aspect-ratio:1096/44;color:var(--a2p-text);font-family:var(--ha-font-family-body,"Segoe UI","Microsoft YaHei",sans-serif)}
       .nozzle-size rect{fill:var(--a2p-panel);stroke:var(--a2p-slot-outline);stroke-width:1;vector-effect:non-scaling-stroke}
       .drying-frame{fill:none;stroke:var(--a2p-warm);stroke-width:2;pointer-events:none;stroke-opacity:.7;animation:a2pDrying 2.8s linear infinite}
       .drying-indicator{pointer-events:visiblePainted}
@@ -414,11 +675,10 @@ export class Ams3hGraphic extends LitElement {
       @media(prefers-reduced-motion:reduce){.drying-frame{animation:none}}
       .slot:focus-visible{outline:3px solid var(--a2p-accent)}
       .nozzle-badge{position:absolute;top:10px;right:14px;z-index:2}
-      </style><ha-card><svg class="art ams3h-art" viewBox="152 64 1096 532" xmlns="http://www.w3.org/2000/svg" aria-label="AMS-3H${a2pText(this?._hass, "spoolStatus")}">
-      <defs><linearGradient id="spool-shade" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#000" stop-opacity=".16"/></linearGradient></defs>
+      </style><ha-card><svg class="art ams3h-art" viewBox="152 64 1096 532" xmlns="http://www.w3.org/2000/svg" aria-label="AMS-3${r.count === 7 ? "P" : "H"}${a2pText(this?._hass, "spoolStatus")}">
       <rect x="152" y="64" width="1096" height="532" rx="18" fill="var(--a2p-panel)"/>
       <path d="M152 496H1248V578Q1248 596 1230 596H170Q152 596 152 578Z" fill="none"/>
-      ${this._config.show_info_bar !== false ? [r.zones[1], dryingZone].map((z, i) => this._ams3hZone(z, i + 1, i ? 1120 : 177)).join("") : ""}
+      ${panels.map((p, i) => (p ? this._ams3hZone(p.zone, i + 1, i ? 1120 : 177, p.dryer) : "")).join("")}
       ${slots.map((s) => this._ams3hPath(s, s.number === active)).join("")}
       ${slots.map((s) => this._ams3hSlot(s, s.number === active, !!active, drying.active && drying.slots.has(s.number))).join("")}
       </svg><svg class="nozzle-sizes" viewBox="152 0 1096 44" xmlns="http://www.w3.org/2000/svg">
@@ -433,7 +693,7 @@ export class Ams3hGraphic extends LitElement {
             diameter > 0
               ? String(diameter)
               : "";
-          const x = 284 + i * 104;
+          const x = ams3h3pSlotX(i + 1, r.count);
           return (
             '<g class="nozzle-size" data-tool="' +
             (i + 1) +
@@ -449,90 +709,70 @@ export class Ams3hGraphic extends LitElement {
   }
 
   _fitAms3hZones() {
+    const width = 109.08 / 1.4; // 区块在缩放坐标系里的可用宽度
+    const iconWidth = 24,
+      gap = 5;
+    const squeeze = (el, available) => {
+      el.removeAttribute("textLength");
+      el.removeAttribute("lengthAdjust");
+      if (el.getBBox().width > available) {
+        el.setAttribute("textLength", available);
+        el.setAttribute("lengthAdjust", "spacingAndGlyphs");
+      }
+    };
+    this.renderRoot.querySelectorAll<SVGTextElement>(".slot-label").forEach((el) => squeeze(el, 154));
     this.renderRoot.querySelectorAll<SVGGraphicsElement>(".zone-humidity").forEach((el) => {
       el.removeAttribute("transform");
-      const factor = el.getScreenCTM()?.a || 0;
-      if (!(factor > 0) || !el.getBBox().width) return;
-      const icon = el.querySelector<SVGSVGElement>(".humidity-icon")!,
-        text = el.querySelector<SVGTextElement>("text")!;
-      const size = 19 / factor,
-        gap = 2 / factor,
-        x = Number(icon.dataset.x);
-      icon.setAttribute("width", String(size));
-      icon.setAttribute("height", String(size));
-      icon.setAttribute("y", String(142 - size / 2));
-      const iconRight = x + (size * 18.2) / 24;
-      text.setAttribute("x", String(iconRight + gap));
-      text.removeAttribute("textLength");
-      text.removeAttribute("lengthAdjust");
-      text.setAttribute("font-size", "30");
-      const available = Math.max(1, 109.08 / 1.4 - 1 - (size * 18.2) / 24 - gap);
-      if (text.getBBox().width > available) {
-        text.setAttribute("font-size", String((30 * available) / text.getBBox().width));
-      }
-      const textBox = text.getBBox();
-      text.setAttribute(
-        "y",
-        String(Number(text.getAttribute("y")) + 142 - (textBox.y + textBox.height / 2))
-      );
-      const box = el.getBBox();
-      const art = this.renderRoot.querySelector<SVGSVGElement>(".ams3h-art");
-      const artMatrix = art?.getScreenCTM();
-      const groupMatrix = el.getScreenCTM();
-      const offset = el.dataset.right
-        ? Number(el.dataset.right) - (box.x + box.width)
-        : el.dataset.spoolEdge && artMatrix && groupMatrix
-          ? (Number(el.dataset.spoolEdge) * artMatrix.a + artMatrix.e + 4 -
-              (factor * (x + (size * 5.8) / 24) + groupMatrix.e)) /
-            factor
-          : 0;
-      el.setAttribute("transform", "translate(" + offset + " 0)");
-      if (!el.dataset.right) {
-        el.parentElement
-          ?.querySelectorAll<SVGTextElement>(".zone-temperature,.zone-time")
-          .forEach((value) => value.setAttribute("x", String(x + (size * 5.8) / 24 + offset)));
+      const text = el.querySelector("text");
+      if (text) squeeze(text, Math.max(1, width - iconWidth - gap));
+      const center = el.getAttribute("data-center");
+      if (center) {
+        const box = el.getBBox();
+        // An unrendered element measures as empty; centring on that throws the reading off the card
+        if (!box.width) return;
+        el.setAttribute(
+          "transform",
+          "translate(" + (Number(center) - (box.x + box.width / 2)) + " 0)"
+        );
       }
     });
     this.renderRoot
       .querySelectorAll<SVGGraphicsElement>(".zone-temperature,.zone-time")
-      .forEach((el) => {
-        if (el.getBBox().width > 109.08) {
-          el.setAttribute("textLength", "109.08");
-          el.setAttribute("lengthAdjust", "spacingAndGlyphs");
-        }
-      });
+      .forEach((el) => squeeze(el, width));
   }
 
   _ams3hSlot(s, active, hasActive, drying) {
-    const x = 284 + (s.number - 1) * 104,
+    const x = ams3h3pSlotX(s.number, s.count),
       y = s.number % 2 === 0 ? 80 : 292;
+    const backRow = s.number % 2 === 0;
+    const percentageY = backRow ? 40 : 38;
+    const materialY = y + (backRow ? 184 : 174);
     const cls = `slot${drying ? " drying" : ""}${active ? " active" : hasActive ? " dimmed" : ""}${s.empty ? " empty" : ""}${s.offline ? " offline" : ""}`;
     const label = s.external ? `${s.number}-EXT` : s.number;
+    const labelMode =
+      this._config.show_labels === false ? "none" : this._config.label_mode || "type";
+    const spoolLabel = labelMode === "name" ? s.name || s.material : s.material;
     const title = `${label} · ${s.material} · ${s.name} · ${s.remaining}${active ? a2pText(this?._hass, "inUse") : ""}`;
     const dryingMark = drying
       ? `<g class="drying-indicator" role="img" aria-label="${a2pText(this._hass, "dryingStatus")}"><title>${a2pText(this._hass, "dryingStatus")}</title><g transform="translate(${x + 49} ${y + 13})" fill="none" stroke="var(--a2p-warm)" stroke-width="2.5" stroke-linecap="round"><path d="M3 23C-2 18 8 13 3 8M11 23C6 18 16 13 11 3M19 23C14 18 24 13 19 8"/></g></g><path class="drying-frame" d="M${x - 72} ${y + 3}H${x + 72}A12 12 0 0 1 ${x + 84} ${y + 15}V${y + 180}A12 12 0 0 1 ${x + 72} ${y + 192}H${x - 72}A12 12 0 0 1 ${x - 84} ${y + 180}V${y + 15}A12 12 0 0 1 ${x - 72} ${y + 3}Z"/>`
       : "";
-    const colors = s.colors.length ? s.colors : [s.color];
-    const segments = colors
-      .map(
-        (c, i) =>
-          `<circle cx="0" cy="0" r="34" fill="none" stroke="${esc(c)}" stroke-width="25" pathLength="100" stroke-dasharray="${s.amount / colors.length} ${100 - s.amount / colors.length}" stroke-dashoffset="${(-i * s.amount) / colors.length}" transform="rotate(-90)"/>`
-      )
-      .join("");
+    const gauge = renderSpoolGauge({
+      colors: s.colors.length ? s.colors : [s.color],
+      amount: s.amount,
+      empty: s.empty,
+      offline: s.offline,
+      percentage: this._config.show_remaining === false ? "" : s.pct,
+      percentageY,
+      active,
+    });
     return `<g class="${cls}" data-slot="${s.number}" data-entity="${esc(s.entity)}" role="button" tabindex="0" aria-label="${esc(title)}"><title>${esc(title)}</title>
         <rect class="slot-frame" x="${x - 87}" y="${y}" width="174" height="195" rx="15"/>${dryingMark}
         <rect class="slot-number" x="${x - 77}" y="${y + 10}" width="${s.external ? 82 : 29}" height="29" rx="14" fill="#343434"/>
         ${ams3hText(x - 63, y + 34, label, 25, s.external ? "" : 'text-anchor="middle"')}
-        <g transform="translate(${x} ${y + 93})" class="spool">
-          ${
-            s.empty || s.offline
-              ? `<circle r="51" fill="#1e1e1e" stroke="#555" stroke-width="2" stroke-dasharray="4 4"/>${ams3hText(0, 9, s.offline ? "—" : "/", 26, 'text-anchor="middle" fill="#888"')}`
-              : `<circle r="51" fill="#282828" stroke="#686868" stroke-width="3"/>${segments}<circle r="46" fill="url(#spool-shade)"/><circle r="20" fill="#131313" stroke="#555" stroke-width="4"/><path d="M35 0h9" stroke="#888" stroke-opacity=".5" stroke-width="6" stroke-linecap="round"/>`
-          }
-        </g>${this._config.show_labels !== false && (!s.empty || this._config.show_empty_label) ? ams3hText(x, y + 174, s.material.length > 13 ? s.material.slice(0, 12) + "…" : s.material, 25, 'text-anchor="middle"') : ""}</g>`;
+        <g transform="translate(${x} ${y + 93})" class="spool">${gauge}</g>${labelMode !== "none" && (!s.empty || this._config.show_empty_label) ? ams3hText(x, materialY, spoolLabel.length > 13 ? spoolLabel.slice(0, 12) + "…" : spoolLabel, 25, 'class="slot-label" text-anchor="middle"') : ""}</g>`;
   }
   _ams3hPath(s, active) {
-    const x = 284 + (s.number - 1) * 104,
+    const x = ams3h3pSlotX(s.number, s.count),
       y = s.number % 2 === 0 ? 275 : 487;
     return `<g class="feed${active ? " active" : ""}" data-tool="${s.number}" style="--feed-color:${esc(s.color)}">
         <path class="tube" d="M${x} ${y}V545"/>

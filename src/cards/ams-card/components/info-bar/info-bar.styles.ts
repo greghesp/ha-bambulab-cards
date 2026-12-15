@@ -11,6 +11,24 @@ export default css`
     height: 56px;
   }
 
+  :host(.four-spool) .extra-info {
+    height: 32px;
+  }
+
+  .extra-info.ams3h3p-title {
+    flex: none;
+    height: 32px;
+    min-height: 32px;
+    justify-content: flex-start;
+    padding: 0 16px;
+  }
+
+  .extra-info.ams3h3p-title .title {
+    width: auto;
+    flex: 1 1 auto;
+    text-align: left;
+  }
+
   .title {
     width: 50%;
   }
@@ -24,14 +42,15 @@ export default css`
   }
 
   .info {
-    background: #4f4f4f;
-    padding: 0.5em;
-    border-radius: 0.5em;
-    color: white;
-    font-size: smaller;
+    background: transparent;
+    padding: 0;
+    border-radius: 0;
+    color: var(--secondary-text-color);
+    font-size: 14px;
     display: flex;
     align-items: center;
-    gap: 0px;
+    gap: 4px;
+    white-space: nowrap;
   }
 
   .info ha-icon {
@@ -77,31 +96,39 @@ export default css`
     cursor: pointer;
   }
 
-  /* AMS HT: the title sits beside the readings when the card is wide enough, and wraps onto its own
-     line above them when it isn't. Both lines fit in the bar, so the card keeps its height. The
-     graphic style sizes itself to its contents, so a long title must not count towards its width; the
-     intrinsic size keeps the bar usable there if the picture fails to load. */
+  /* AMS HT: the title (when set) and each reading get a line of their own, and the bar is only as
+     tall as those lines. The graphic style sizes itself to its contents, so a long title must not
+     count towards its width; the intrinsic size keeps the bar usable there if the picture fails to
+     load. */
   .extra-info.ht {
     contain: inline-size;
     contain-intrinsic-inline-size: 64px;
-    flex-wrap: wrap;
-    align-content: center;
+    flex-direction: column;
+    justify-content: center;
+    height: auto;
+    padding: 6px 8px;
     row-gap: 2px;
   }
 
   .extra-info.ht .title {
     flex: 0 1 auto;
-    width: auto;
+    width: 100%;
     min-width: 0;
     line-height: 1.2;
+    text-align: center;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   .extra-info.ht .info-slots {
-    flex: 1 1 auto;
-    width: auto;
+    flex: 0 0 auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
     min-width: 0;
+    column-gap: 12px;
   }
 `;

@@ -1,0 +1,460 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Card visual fixture</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: "Liberation Sans", sans-serif;
+        background: #eceff1;
+        --ha-font-family-body: "Liberation Sans";
+        --card-background-color: #ffffff;
+        --ha-card-background: #ffffff;
+        --primary-text-color: #212121;
+        --secondary-text-color: #727272;
+        --primary-color: #03a9f4;
+        --divider-color: #e0e0e0;
+        --control-background: #e5e5e5;
+        --text-primary: #212121;
+        --text-secondary: #727272;
+        --error-color: #d32f2f;
+      }
+      body.dark {
+        color-scheme: dark;
+        background: #111318;
+        --card-background-color: #1c1c1c;
+        --ha-card-background: #1c1c1c;
+        --primary-text-color: #e1e1e1;
+        --secondary-text-color: #9b9b9b;
+        --primary-color: #03a9f4;
+        --divider-color: #383838;
+        --control-background: #2a2a2a;
+        --text-primary: #e1e1e1;
+        --text-secondary: #9b9b9b;
+        --error-color: #ef5350;
+      }
+      body {
+        margin: 0;
+        padding: 24px;
+        min-height: 100vh;
+        box-sizing: border-box;
+      }
+      #card {
+        width: var(--card-width, 720px);
+        max-width: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="card"></div>
+    <script type="module">
+      import * as mdi from "/node_modules/@mdi/js/mdi.js";
+
+      if (!customElements.get("ha-icon")) {
+        class FixtureIcon extends HTMLElement {
+          static get observedAttributes() { return ["icon"]; }
+
+          constructor() {
+            super();
+            this.attachShadow({ mode: "open" });
+          }
+
+          connectedCallback() { this.render(); }
+          attributeChangedCallback() { this.render(); }
+
+          render() {
+            const icon = this.getAttribute("icon") || "";
+            const name = icon.startsWith("mdi:") ? icon.slice(4) : "";
+            const exportName = "mdi" + name.split("-").map((part) =>
+              part ? part[0].toUpperCase() + part.slice(1) : ""
+            ).join("");
+            const path = mdi[exportName];
+
+            this.style.display = "inline-flex";
+            this.style.alignItems = "center";
+            this.style.justifyContent = "center";
+            this.style.color = "inherit";
+
+            this.shadowRoot.innerHTML = path
+              ? `<svg viewBox="0 0 24 24" width="var(--mdc-icon-size, 24px)" height="var(--mdc-icon-size, 24px)" aria-hidden="true" fill="currentColor"><path d="${path}"></path></svg>`
+              : "";
+          }
+        }
+
+        customElements.define("ha-icon", FixtureIcon);
+      }
+
+      await import("/dist/ha-bambulab-cards.js");
+
+      const params = new URLSearchParams(location.search);
+      const cardType = params.get("card") || "ams-graphic";
+      const dark = params.get("theme") === "dark";
+      document.body.classList.toggle("dark", dark);
+      document.documentElement.style.setProperty("--card-width", `${params.get("width") || 720}px`);
+
+      function entity(id, deviceId, translationKey, state, attributes = {}) {
+        return {
+          [id]: {
+            entity_id: id,
+            device_id: deviceId,
+            platform: "bambu_lab",
+            translation_key: translationKey,
+            labels: [],
+            name: id,
+          },
+        };
+      }
+
+      function state(id, value, attributes = {}) {
+        return [id, { entity_id: id, state: value, attributes: { friendly_name: id, ...attributes } }];
+      }
+
+      const devices = {
+        printer_x1c: {
+          id: "printer_x1c",
+          name: "Panda X1C",
+          name_by_user: "Panda X1C",
+          manufacturer: "Bambu Lab",
+          model: "X1C",
+          disabled_by: null,
+          identifiers: [["serial", "X1C_SERIAL"]],
+        },
+        printer_h3c: {
+          id: "printer_h3c",
+          name: "Panda H3C",
+          name_by_user: "Panda H3C",
+          manufacturer: "Bambu Lab",
+          model: "H3C",
+          disabled_by: null,
+          identifiers: [["serial", "H3C_SERIAL"]],
+        },
+        printer_p3c: {
+          id: "printer_p3c",
+          name: "Panda P3C",
+          name_by_user: "Panda P3C",
+          manufacturer: "Bambu Lab",
+          model: "P3C",
+          disabled_by: null,
+          identifiers: [["serial", "P3C_SERIAL"]],
+        },
+        ams_3h: {
+          id: "ams_3h",
+          name: "AMS 3H",
+          name_by_user: "AMS 3H",
+          manufacturer: "Bambu Lab",
+          model: "AMS 3H",
+          disabled_by: null,
+          via_device_id: "printer_h3c",
+        },
+        ams_2_one: {
+          id: "ams_2_one",
+          name: "AMS 2 Pro 1",
+          name_by_user: "AMS 2 Pro 1",
+          manufacturer: "Bambu Lab",
+          model: "AMS 2 Pro",
+          disabled_by: null,
+          via_device_id: "printer_h3c",
+        },
+        ams_2_two: {
+          id: "ams_2_two",
+          name: "AMS 2 Pro 2",
+          name_by_user: "AMS 2 Pro 2",
+          manufacturer: "Bambu Lab",
+          model: "AMS 2 Pro",
+          disabled_by: null,
+          via_device_id: "printer_h3c",
+        },
+        ams_ht_one: {
+          id: "ams_ht_one",
+          name: "AMS HT 1",
+          name_by_user: "AMS HT 1",
+          manufacturer: "Bambu Lab",
+          model: "AMS HT",
+          disabled_by: null,
+          via_device_id: "printer_h3c",
+        },
+        ams_ht_two: {
+          id: "ams_ht_two",
+          name: "AMS HT 2",
+          name_by_user: "AMS HT 2",
+          manufacturer: "Bambu Lab",
+          model: "AMS HT",
+          disabled_by: null,
+          via_device_id: "printer_h3c",
+        },
+        ams_fixture: {
+          id: "ams_fixture",
+          name: "AMS Fixture",
+          name_by_user: "AMS Fixture",
+          manufacturer: "Bambu Lab",
+          model: "AMS 2 Pro",
+          disabled_by: null,
+        },
+      };
+
+      let hassEntities = {};
+      let hassStates = {};
+
+      function addEntity(id, deviceId, translationKey, value, attributes = {}) {
+        Object.assign(hassEntities, entity(id, deviceId, translationKey, value, attributes));
+        Object.assign(hassStates, Object.fromEntries([state(id, value, attributes)]));
+      }
+
+      addEntity("sensor.panda_nozzle_temperature", "printer_x1c", "nozzle_temp", "225", { unit_of_measurement: "°C", device_class: "temperature" });
+      addEntity("sensor.panda_target_nozzle_temperature", "printer_x1c", "target_nozzle_temp", "240", { unit_of_measurement: "°C", device_class: "temperature" });
+      addEntity("sensor.panda_bed_temperature", "printer_x1c", "bed_temp", "60", { unit_of_measurement: "°C", device_class: "temperature" });
+      addEntity("sensor.panda_target_bed_temperature", "printer_x1c", "target_bed_temp", "65", { unit_of_measurement: "°C", device_class: "temperature" });
+      addEntity("sensor.panda_chamber_temperature", "printer_x1c", "chamber_temp", "28", { unit_of_measurement: "°C", device_class: "temperature" });
+      addEntity("sensor.panda_humidity", "printer_x1c", "humidity", "42", { unit_of_measurement: "%", device_class: "humidity" });
+      addEntity("sensor.panda_print_progress", "printer_x1c", "print_progress", "68", { unit_of_measurement: "%" });
+      addEntity("sensor.panda_remaining_time", "printer_x1c", "remaining_time", "54", { unit_of_measurement: "min" });
+      addEntity("sensor.panda_end_time", "printer_x1c", "end_time", "2026-12-12T14:32:00+00:00", {});
+      addEntity("light.panda_chamber_light", "printer_x1c", "chamber_light", "on", {});
+      addEntity("sensor.panda_print_status", "printer_x1c", "print_status", "running", {});
+      addEntity("sensor.panda_stage", "printer_x1c", "stage", "printing", {});
+      addEntity("sensor.panda_target_chamber_temperature", "printer_x1c", "target_chamber_temp", "22", { unit_of_measurement: "°C", device_class: "temperature" });
+      addEntity("sensor.panda_current_layer", "printer_x1c", "current_layer", "42", {});
+      addEntity("sensor.panda_total_layers", "printer_x1c", "total_layers", "420", {});
+      addEntity("sensor.panda_speed_profile", "printer_x1c", "speed_profile", "100", { modifier: 100 });
+      addEntity("sensor.panda_printing_speed", "printer_x1c", "printing_speed", "100", { modifier: 100 });
+      addEntity("sensor.panda_cooling_fan", "printer_x1c", "cooling_fan", "on", {});
+      addEntity("sensor.panda_cooling_fan_speed", "printer_x1c", "cooling_fan_speed", "100", { unit_of_measurement: "%" });
+      addEntity("sensor.panda_chamber_fan", "printer_x1c", "chamber_fan", "on", {});
+      addEntity("sensor.panda_chamber_fan_speed", "printer_x1c", "chamber_fan_speed", "45", { unit_of_measurement: "%" });
+      addEntity("sensor.panda_aux_fan", "printer_x1c", "aux_fan", "on", {});
+      addEntity("sensor.panda_aux_fan_speed", "printer_x1c", "aux_fan_speed", "20", { unit_of_measurement: "%" });
+      addEntity("switch.panda_pause", "printer_x1c", "pause", "off", {});
+      addEntity("switch.panda_resume", "printer_x1c", "resume", "off", {});
+      addEntity("switch.panda_stop", "printer_x1c", "stop", "off", {});
+      addEntity("switch.panda_power", "printer_x1c", "power", "on", {});
+      addEntity("sensor.panda_door_open", "printer_x1c", "door_open", "closed", {});
+      addEntity("sensor.panda_power_usage", "printer_x1c", "power_usage", "123", { unit_of_measurement: "W", device_class: "power" });
+
+      for (const printer of ["h3c", "p3c"]) {
+        const deviceId = `printer_${printer}`;
+        const prefix = `sensor.panda_${printer}`;
+        addEntity(`${prefix}_nozzle_temperature`, deviceId, "nozzle_temp", "225", { unit_of_measurement: "°C", device_class: "temperature" });
+        addEntity(`${prefix}_target_nozzle_temperature`, deviceId, "target_nozzle_temp", "240", { unit_of_measurement: "°C", device_class: "temperature" });
+        addEntity(`${prefix}_bed_temperature`, deviceId, "bed_temp", "60", { unit_of_measurement: "°C", device_class: "temperature" });
+        addEntity(`${prefix}_target_bed_temperature`, deviceId, "target_bed_temp", "65", { unit_of_measurement: "°C", device_class: "temperature" });
+        addEntity(`${prefix}_chamber_temperature`, deviceId, "chamber_temp", "28", { unit_of_measurement: "°C", device_class: "temperature" });
+        addEntity(`${prefix}_humidity`, deviceId, "humidity", "42", { unit_of_measurement: "%", device_class: "humidity" });
+        addEntity(`${prefix}_print_progress`, deviceId, "print_progress", "68", { unit_of_measurement: "%" });
+        addEntity(`${prefix}_remaining_time`, deviceId, "remaining_time", "54", { unit_of_measurement: "min" });
+        addEntity(`${prefix}_end_time`, deviceId, "end_time", "2026-12-12T14:32:00+00:00", {});
+        addEntity(`${prefix}_print_status`, deviceId, "print_status", "running", {});
+        addEntity(`${prefix}_stage`, deviceId, "stage", "printing", {});
+        addEntity(`${prefix}_target_chamber_temperature`, deviceId, "target_chamber_temp", "22", { unit_of_measurement: "°C", device_class: "temperature" });
+        addEntity(`${prefix}_current_layer`, deviceId, "current_layer", "42", {});
+        addEntity(`${prefix}_total_layers`, deviceId, "total_layers", "420", {});
+        addEntity(`${prefix}_speed_profile`, deviceId, "speed_profile", "100", { modifier: 100 });
+        addEntity(`${prefix}_printing_speed`, deviceId, "printing_speed", "100", { modifier: 100 });
+        addEntity(`${prefix}_cooling_fan`, deviceId, "cooling_fan", "on", {});
+        addEntity(`${prefix}_cooling_fan_speed`, deviceId, "cooling_fan_speed", "100", { unit_of_measurement: "%" });
+        addEntity(`${prefix}_chamber_fan`, deviceId, "chamber_fan", "on", {});
+        addEntity(`${prefix}_chamber_fan_speed`, deviceId, "chamber_fan_speed", "45", { unit_of_measurement: "%" });
+        addEntity(`${prefix}_aux_fan`, deviceId, "aux_fan", "on", {});
+        addEntity(`${prefix}_aux_fan_speed`, deviceId, "aux_fan_speed", "20", { unit_of_measurement: "%" });
+        addEntity(`switch.panda_${printer}_pause`, deviceId, "pause", "off", {});
+        addEntity(`switch.panda_${printer}_resume`, deviceId, "resume", "off", {});
+        addEntity(`switch.panda_${printer}_stop`, deviceId, "stop", "off", {});
+        addEntity(`switch.panda_${printer}_power`, deviceId, "power", "on", {});
+        addEntity(`light.panda_${printer}_chamber_light`, deviceId, "chamber_light", "on", {});
+      }
+
+      const spoolCount = Number(params.get("spools") || 4);
+      const amsModels = { 1: "AMS HT", 4: "AMS 2 Pro", 7: "AMS 3P", 9: "AMS 3H" };
+      const amsModel = amsModels[spoolCount] || "AMS 2 Pro";
+      devices.ams_fixture.model = amsModel;
+      devices.ams_fixture.name = amsModel;
+      devices.ams_fixture.name_by_user = amsModel;
+
+      const titleOn = params.get("title") !== "off";
+      const infoOn = params.get("info") !== "off";
+      const labelsOn = params.get("labels") !== "off";
+
+      const trayColors = ["#22A041", "#F0F0F0", "#E53935", "#1976D2", "#FF9800", "#9C27B0", "#00BCD4", "#795548", "#607D8B"];
+      const trayNames = ["Green PLA", "White PLA", "Red PETG", "Blue TPU", "Orange PLA", "Purple ABS", "Cyan PETG", "Brown PLA", "Gray PA"];
+      const trayTypes = ["PLA", "PLA", "PETG", "TPU", "PLA", "ABS", "PETG", "PLA", "PA"];
+      const trayCount = [1, 4, 7, 9].includes(spoolCount) ? spoolCount : 4;
+      for (let slot = 1; slot <= trayCount; slot++) {
+        addEntity(`sensor.ams_fixture_tray_${slot}`, "ams_fixture", "tray", slot === trayCount ? "active" : "idle", {
+          slot,
+          active: slot === trayCount,
+          in_use: slot === trayCount,
+          remain: [72, 45, 91, 18, 63, 37, 82, 55, 29][slot - 1],
+          name: trayNames[slot - 1],
+          type: trayTypes[slot - 1],
+          cols: [trayColors[slot - 1]],
+        });
+      }
+      addEntity("sensor.ams_fixture_temperature", "ams_fixture", "ams_temp", "27", { unit_of_measurement: "°C", device_class: "temperature" });
+      addEntity("sensor.ams_fixture_humidity", "ams_fixture", "humidity", "35", { unit_of_measurement: "%", device_class: "humidity" });
+
+      // An external AMS heater on a smart plug: heater=drying|auto|on|off|limit
+      const heater = params.get("heater");
+      if (heater) {
+        const heating = heater === "drying" || heater === "on";
+        const dryingMode = ["drying", "auto", "limit"].includes(heater);
+        addEntity("switch.ams_fixture_heater", "ams_fixture", "ams_heater_power", heating ? "on" : "off");
+        addEntity("switch.ams_fixture_heater_drying_mode", "ams_fixture", "ams_heater_drying", dryingMode ? "on" : "off", { runtime_lockout: heater === "limit" });
+      }
+
+      if (spoolCount === 9 || amsModel === "AMS 3H") {
+        addEntity("sensor.ams_fixture_zone_1_temperature", "ams_fixture", "zone_temperature", "28", { zone: 1, slots: [1, 3, 5, 7, 9], unit_of_measurement: "°C", device_class: "temperature" });
+        addEntity("sensor.ams_fixture_zone_1_humidity", "ams_fixture", "zone_humidity", "38", { zone: 1, slots: [1, 3, 5, 7, 9], unit_of_measurement: "%", device_class: "humidity" });
+        addEntity("sensor.ams_fixture_zone_2_temperature", "ams_fixture", "zone_temperature", "26", { zone: 2, slots: [2, 4], unit_of_measurement: "°C", device_class: "temperature" });
+        addEntity("sensor.ams_fixture_zone_2_humidity", "ams_fixture", "zone_humidity", "32", { zone: 2, slots: [2, 4], unit_of_measurement: "%", device_class: "humidity" });
+        addEntity("sensor.ams_fixture_drying_remaining", "ams_fixture", "remaining_drying_time", "0", { unit_of_measurement: "min", dry_setting: { dry_duration: 0 }, slots: [2, 4] });
+      }
+      if (spoolCount === 7 || amsModel === "AMS 3P") {
+        addEntity("sensor.ams_fixture_zone_1_temperature", "ams_fixture", "zone_temperature", "28", { zone: 1, slots: [1, 3, 5, 7], unit_of_measurement: "°C", device_class: "temperature" });
+        addEntity("sensor.ams_fixture_zone_1_humidity", "ams_fixture", "zone_humidity", "38", { zone: 1, slots: [1, 3, 5, 7], unit_of_measurement: "%", device_class: "humidity" });
+        addEntity("sensor.ams_fixture_zone_2_temperature", "ams_fixture", "zone_temperature", "26", { zone: 2, slots: [2, 4, 6], unit_of_measurement: "°C", device_class: "temperature" });
+        addEntity("sensor.ams_fixture_zone_2_humidity", "ams_fixture", "zone_humidity", "32", { zone: 2, slots: [2, 4, 6], unit_of_measurement: "%", device_class: "humidity" });
+      }
+
+      const zoneOverrides = (spoolCount === 7 || spoolCount === 9) ? {
+        zone_1_temperature_entity: "sensor.ams_fixture_zone_1_temperature",
+        zone_1_humidity_entity: "sensor.ams_fixture_zone_1_humidity",
+        zone_2_temperature_entity: "sensor.ams_fixture_zone_2_temperature",
+        zone_2_humidity_entity: "sensor.ams_fixture_zone_2_humidity",
+      } : {};
+
+      let card;
+      if (cardType === "print-status") {
+        const printerId = params.get("printer") || "printer_x1c";
+        const style = params.get("style") || "graphic";
+        const amsStyle = params.get("ams_style") === "gauge" ? "gauge" : "spool";
+        card = document.createElement("ha-bambulab-print_status-card");
+        card.setConfig({
+          type: "custom:ha-bambulab-print_status-card",
+          printer: printerId,
+          style,
+          ams_style: amsStyle,
+          show_printer_name: true,
+          show_cover: false,
+          show_percentage: true,
+        });
+      } else if (cardType === "ams") {
+        card = document.createElement("ha-bambulab-ams-card");
+        card.setConfig({
+          type: "custom:ha-bambulab-ams-card",
+          ams: "ams_fixture",
+          ...zoneOverrides,
+          subtitle: titleOn ? "AMS Test Title" : "",
+          show_info_bar: infoOn,
+          show_type: labelsOn,
+          filament_label: "name",
+          show_remaining: true,
+        });
+      } else if (cardType === "ams-gauge") {
+        card = document.createElement("ha-bambulab-ams-gauge-card");
+        card.setConfig({
+          type: "custom:ha-bambulab-ams-gauge-card",
+          ams: "ams_fixture",
+          ...zoneOverrides,
+          subtitle: titleOn ? "AMS Test Title" : "",
+          show_title: titleOn,
+          show_info_bar: infoOn,
+          show_temperature: infoOn,
+          show_humidity: infoOn,
+          show_labels: labelsOn,
+          label_mode: labelsOn ? "type" : "none",
+          show_empty_label: false,
+          show_remaining: true,
+        });
+      } else {
+        card = document.createElement("ha-bambulab-ams-graphic-card");
+        card.setConfig({
+          type: "custom:ha-bambulab-ams-graphic-card",
+          ams: "ams_fixture",
+          ...zoneOverrides,
+          subtitle: titleOn ? "AMS Test Title" : "",
+          show_title: titleOn,
+          show_info_bar: infoOn,
+          show_temperature: infoOn,
+          show_humidity: infoOn,
+          show_type: labelsOn,
+          show_labels: labelsOn,
+          label_mode: labelsOn ? "type" : "none",
+          show_empty_label: false,
+          show_remaining: true,
+        });
+      }
+
+      if (params.get("connected_ams") === "on") {
+        const connectedAms = [
+          { id: "ams_3h", count: 9, active: true },
+          { id: "ams_2_one", count: 4, active: false },
+          { id: "ams_2_two", count: 4, active: false },
+          { id: "ams_ht_one", count: 1, active: false },
+          { id: "ams_ht_two", count: 1, active: false },
+        ];
+        for (const ams of connectedAms) {
+          addEntity(`sensor.${ams.id}_active`, ams.id, "active_ams", ams.active ? "on" : "off", {});
+          for (let slot = 1; slot <= ams.count; slot++) {
+            addEntity(`sensor.${ams.id}_tray_${slot}`, ams.id, "tray", slot === 1 ? "active" : "idle", {
+              slot,
+              active: slot === 1,
+              in_use: slot === 1,
+              remain: [72, 45, 91, 18, 63, 37, 82, 55, 29][slot - 1],
+              name: [`${ams.id} Green PLA`, `${ams.id} White PLA`, `${ams.id} Red PETG`, `${ams.id} Blue TPU`, `${ams.id} Orange PLA`, `${ams.id} Purple ABS`, `${ams.id} Cyan PETG`, `${ams.id} Brown PLA`, `${ams.id} Gray PA`][slot - 1],
+              type: ["PLA", "PLA", "PETG", "TPU", "PLA", "ABS", "PETG", "PLA", "PA"][slot - 1],
+              cols: [trayColors[Math.min(slot - 1, trayColors.length - 1)]],
+            });
+          }
+        }
+        addEntity("sensor.ams_3h_zone_1_temperature", "ams_3h", "zone_temperature", "28", { zone: 1, slots: [1, 3, 5, 7, 9], unit_of_measurement: "°C", device_class: "temperature" });
+        addEntity("sensor.ams_3h_zone_1_humidity", "ams_3h", "zone_humidity", "38", { zone: 1, slots: [1, 3, 5, 7, 9], unit_of_measurement: "%", device_class: "humidity" });
+        addEntity("sensor.ams_3h_zone_2_temperature", "ams_3h", "zone_temperature", "26", { zone: 2, slots: [2, 4], unit_of_measurement: "°C", device_class: "temperature" });
+        addEntity("sensor.ams_3h_zone_2_humidity", "ams_3h", "zone_humidity", "32", { zone: 2, slots: [2, 4], unit_of_measurement: "%", device_class: "humidity" });
+        addEntity("sensor.ams_3h_drying_remaining", "ams_3h", "remaining_drying_time", "0", { unit_of_measurement: "min", dry_setting: { dry_duration: 0 }, slots: [2, 4] });
+        addEntity("sensor.printer_h3c_active_tray", "printer_h3c", "active_tray", "1", { slot: 1 });
+        addEntity("sensor.printer_h3c_print_status", "printer_h3c", "print_status", "running", {});
+        for (let tool = 1; tool <= 2; tool++) {
+          addEntity(`sensor.printer_h3c_printtool_${tool}`, "printer_h3c", "hotend_rack_printtool", "mounted", {
+            tool,
+            nozzle_diameter: tool === 1 ? 0.4 : 0.6,
+            ams_slot: tool === 1 ? 1 : 3,
+            color: tool === 1 ? "#22A041" : "#F0F0F0",
+            filament_name: tool === 1 ? "Green PLA" : "White PLA",
+            filament_type: "PLA",
+          });
+        }
+      }
+
+      const hass = {
+        states: hassStates,
+        entities: hassEntities,
+        devices,
+        locale: { time_zone: "UTC" },
+        config: { time_zone: "UTC" },
+        themes: { darkMode: dark },
+        localize: (key) => {
+          if (key.endsWith(".printing") || key.endsWith(".running") || key.endsWith(".idle") || key.endsWith(".mounted") || key.endsWith(".docked")) {
+            return key.split(".").pop();
+          }
+          return "";
+        },
+        formatEntityState: (stateObj) => {
+          const unit = stateObj?.attributes?.unit_of_measurement;
+          return unit ? `${stateObj.state}${unit}` : String(stateObj?.state ?? "");
+        },
+        callService: async () => {},
+        callWS: async () => ({}),
+        auth: { data: { access_token: "fixture-token" } },
+      };
+
+      card.hass = hass;
+      document.querySelector("#card").append(card);
+
+      await card.updateComplete;
+      await document.fonts?.ready;
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      document.documentElement.dataset.ready = "true";
+    </script>
+  </body>
+</html>

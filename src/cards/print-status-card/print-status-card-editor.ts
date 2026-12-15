@@ -23,6 +23,11 @@ export class PrintControlCardEditor extends LitElement {
   _buildSchema() {
     const schema: any[] = [
       {
+        name: "printer",
+        label: "Printer",
+        selector: { device: { filter: filterCombinations } },
+      },
+      {
         name: "style",
         label: "Card Style",
         selector: {
@@ -35,61 +40,7 @@ export class PrintControlCardEditor extends LitElement {
           },
         },
       },
-      {
-        name: "printer",
-        label: "Printer",
-        selector: { device: { filter: filterCombinations } },
-      },
-      {
-        name: "custom_humidity",
-        label: "Custom humidity sensor",
-        selector: { entity: { domain: "sensor" } },
-      },
-      {
-        name: "custom_temperature",
-        label: "Custom temperature Sensor",
-        selector: { entity: { domain: "sensor" } },
-      },
-      {
-        name: "custom_light",
-        label: "Custom light",
-        selector: { entity: { domain: "light" } },
-      },
-      {
-        name: "custom_power",
-        label: "Power switch",
-        selector: { entity: { domain: "switch" } },
-      },
     ];
-
-    // The minimal style has no room for these
-    if (this._config?.style !== "minimal") {
-      schema.push({
-        name: "custom_light_2",
-        label: "Second light",
-        selector: { entity: { domain: ["light", "switch"] } },
-      });
-      schema.push({
-        name: "custom_power_usage",
-        label: "Power usage sensor",
-        selector: { entity: { domain: "sensor", device_class: "power" } },
-      });
-    }
-
-    schema.push({
-      name: "show_end_time",
-      label: "Show end time",
-      selector: { boolean: true },
-    });
-
-    // The graphic style always shows it
-    if (this._config?.style === "simple" || this._config?.style === "minimal") {
-      schema.push({
-        name: "show_percentage",
-        label: "Show progress percentage",
-        selector: { boolean: true },
-      });
-    }
 
     const coverProgress = {
       name: "cover_progress",
@@ -97,19 +48,25 @@ export class PrintControlCardEditor extends LitElement {
       selector: { boolean: true },
     };
 
-    // ✅ Conditionally add checkbox
     if (this._config?.style === "simple") {
-      schema.push(coverProgress);
       schema.push({
-        name: "custom_camera",
-        label: "Custom camera",
-        selector: { entity: { domain: "camera" } },
+        name: "ams_style",
+        label: "AMS display",
+        selector: {
+          select: {
+            options: [
+              { label: "Spools", value: "spool" },
+              { label: "Gauges", value: "gauge" },
+            ],
+          },
+        },
       });
       schema.push({
         name: "hide_controls",
         label: "Hide controls",
         selector: { boolean: true },
       });
+      schema.push(coverProgress);
     }
 
     if (this._config?.style === "minimal") {
@@ -163,6 +120,63 @@ export class PrintControlCardEditor extends LitElement {
       }
     }
 
+    const customEntities: any[] = [
+      {
+        name: "custom_humidity",
+        label: "Custom humidity sensor",
+        selector: { entity: { domain: "sensor" } },
+      },
+      {
+        name: "custom_temperature",
+        label: "Custom temperature Sensor",
+        selector: { entity: { domain: "sensor" } },
+      },
+      {
+        name: "custom_light",
+        label: "Custom light",
+        selector: { entity: { domain: "light" } },
+      },
+      // The minimal style has no room for the second light
+      ...(this._config?.style !== "minimal"
+        ? [{
+            name: "custom_light_2",
+            label: "Second light",
+            selector: { entity: { domain: ["light", "switch"] } },
+          }]
+        : []),
+      {
+        name: "custom_power",
+        label: "Power switch",
+        selector: { entity: { domain: "switch" } },
+      },
+    ];
+
+    // The minimal style has no room for this
+    if (this._config?.style !== "minimal") {
+      customEntities.push({
+        name: "custom_power_usage",
+        label: "Power usage sensor",
+        selector: { entity: { domain: "sensor", device_class: "power" } },
+      });
+    }
+
+    if (this._config?.style === "simple") {
+      customEntities.push({
+        name: "custom_camera",
+        label: "Custom camera",
+        selector: { entity: { domain: "camera" } },
+      });
+    }
+
+    schema.push({
+      name: "custom_entities",
+      type: "expandable",
+      title: "Custom entities",
+      expanded: false,
+      flatten: true,
+      schema: customEntities,
+    });
+
     return schema;
   }
 
@@ -180,7 +194,7 @@ export class PrintControlCardEditor extends LitElement {
     return html`
       <ha-form
         .hass=${this.hass}
-        .data=${this._config}
+        .data=${{ ams_style: "spool", ...this._config }}
         .schema=${schema}
         .computeLabel=${(s) => s.label}
         @value-changed=${this._handleValueChanged}

@@ -1,4 +1,5 @@
 import * as helpers from "../../utils/helpers";
+import "~/cards/shared-components/panda-accessories/panda-accessories";
 
 import { state, query } from "lit/decorators.js";
 import { customElement } from "../../utils/custom-element";
@@ -20,6 +21,7 @@ import H3C_IMAGE from "../../images/H3C.webp";
 import P1P_IMAGE from "../../images/P1P.webp";
 import P1S_IMAGE from "../../images/P1S.webp";
 import P2S_IMAGE from "../../images/P2S.webp";
+import P3C_IMAGE from "../../images/P3C.webp";
 import X1C_IMAGE from "../../images/X1C.webp";
 import X1E_IMAGE from "../../images/X1E.webp";
 import X2D_IMAGE from "../../images/X2D.webp";
@@ -53,6 +55,7 @@ const _images: { [key: string]: any } = {
   P1P: P1P_IMAGE,
   P1S: P1S_IMAGE,
   P2S: P2S_IMAGE,
+  P3C: P3C_IMAGE,
   X1C: X1C_IMAGE,
   X1E: X1E_IMAGE,
   X2D: X2D_IMAGE,
@@ -151,9 +154,9 @@ export class PrintStatusCard extends EntityProvider {
     bed_temp:       { x: 50,   y: 88, width: 25,  height: 0, click_target: "target_bed_temperature" },
     stage:          { x: 50,   y: 94, width: 300, height: 0 },
     door_open:      { x: 86,   y: 60, width: 20,  height: 0 },
-    end_time:       { x: 57, y: 9, width: 100, height: 0 },
-    second_light:   { x: 13, y: 35, width: 20, height: 0 },
-    power_usage:    { x: 13, y: 85, width: 25, height: 0 },
+    end_time:       { x: 57,   y: 9, width: 100,  height: 0 },
+    second_light:   { x: 13,   y: 35, width: 20,  height: 0 },
+    power_usage:    { x: 13,   y: 85, width: 25,  height: 0 },
   };
 
   private H2DEntityUX: { [key: string]: EntityUX | undefined } = {
@@ -195,22 +198,22 @@ export class PrintStatusCard extends EntityProvider {
   };
 
   private H3CEntityUX: { [key: string]: EntityUX | undefined } = {
-    power:          { x: 95.5, y: 43, width: 20,  height: 0 },
-    print_progress: { x: 29,   y: 42, width: 25,  height: 0 },
-    remaining_time: { x: 29,   y: 47, width: 100, height: 0 },
-    chamber_light:  { x: 17,   y: 52, width: 20,  height: 0 },
-    chamber_fan_speed: { x: 84,y: 53.5, width: 70,  height: 0, click_target: "chamber_fan" },
-    nozzle_temp:    { x: 50,   y: 58, width: 25,  height: 0, click_target: "target_nozzle_temperature" },
-    chamber_temp:   { x: 84,   y: 70, width: 20,  height: 0 },
-    humidity:       { x: 84,   y: 75, width: 20,  height: 0 },
-    aux_fan_speed:  { x: 17,   y: 70, width: 70,  height: 0, click_target: "aux_fan" },
-    cover_image:    { x: 50,   y: 70, width: 50,  height: 50 },
-    bed_temp:       { x: 50,   y: 83, width: 25,  height: 0, click_target: "target_bed_temperature" },
-    stage:          { x: 50,   y: 94, width: 300, height: 0 },
-    door_open:      { x: 84,   y: 80, width: 20,  height: 0 },
-    end_time:       { x: 57, y: 47, width: 100, height: 0 },
-    second_light:   { x: 17, y: 61, width: 20, height: 0 },
-    power_usage:    { x: 17, y: 80, width: 25, height: 0 },
+    power:          { x: 95.5, y: 10, width: 20,  height: 0 },
+    print_progress: { x: 29,   y: 4,  width: 25,  height: 0 },
+    remaining_time: { x: 29,   y: 9,  width: 100, height: 0 },
+    chamber_light:  { x: 15,   y: 20, width: 20,  height: 0 },
+    chamber_fan_speed: { x: 86,y: 22, width: 70,  height: 0, click_target: "chamber_fan" },
+    nozzle_temp:    { x: 50,   y: 31, width: 25,  height: 0, click_target: "target_nozzle_temperature" },
+    chamber_temp:   { x: 86,   y: 30, width: 20,  height: 0 },
+    humidity:       { x: 86,   y: 42, width: 20,  height: 0 },
+    aux_fan_speed:  { x: 17,   y: 60, width: 70,  height: 0, click_target: "aux_fan" },
+    cover_image:    { x: 50,   y: 60, width: 50,  height: 50 },
+    bed_temp:       { x: 50,   y: 88, width: 25,  height: 0, click_target: "target_bed_temperature" },
+    stage:          { x: 50,   y: 98, width: 300, height: 0 },
+    door_open:      { x: 86,   y: 54, width: 20,  height: 0 },
+    end_time:       { x: 57,   y: 9,  width: 100, height: 0 },
+    second_light:   { x: 17,   y: 35, width: 20,  height: 0 },
+    power_usage:    { x: 17,   y: 85, width: 25,  height: 0 },
   };
 
   private X2DEntityUX: { [key: string]: EntityUX | undefined } = {
@@ -270,39 +273,60 @@ export class PrintStatusCard extends EntityProvider {
   private P2SEntityUX: { [key: string]: EntityUX | undefined } = {
     power:             { x: 95.5, y: 10, width: 20,  height: 0 },
     print_progress:    { x: 29,   y: 6,  width: 25,  height: 0 },
+    end_time:          { x: 57,   y: 11, width: 100, height: 0 },
     remaining_time:    { x: 29,   y: 11, width: 100, height: 0 },
     chamber_light:     { x: 13,   y: 24, width: 20,  height: 0 },
     chamber_fan_speed: { x: 86,   y: 24, width: 70,  height: 0, click_target: "chamber_fan" },
     nozzle_temp:       { x: 50,   y: 31, width: 25,  height: 0, click_target: "target_nozzle_temperature" },
     chamber_temp:      { x: 86,   y: 33, width: 20,  height: 0 },
+    second_light:      { x: 13,   y: 35, width: 20,  height: 0 },
     humidity:          { x: 86,   y: 42, width: 20,  height: 0 },
     aux_fan_speed:     { x: 13,   y: 60, width: 70,  height: 0, click_target: "aux_fan" },
     cover_image:       { x: 50,   y: 60, width: 50,  height: 50 },
+    door_open:         { x: 86,   y: 60, width: 20,  height: 0 },
     bed_temp:          { x: 50,   y: 88, width: 25,  height: 0, click_target: "target_bed_temperature" },
     stage:             { x: 50,   y: 95, width: 300, height: 0 },
-    door_open:         { x: 86,   y: 60, width: 20,  height: 0 },
-    end_time:       { x: 57, y: 11, width: 100, height: 0 },
-    second_light:   { x: 13, y: 35, width: 20, height: 0 },
-    power_usage:    { x: 13, y: 85, width: 25, height: 0 },
+    power_usage:       { x: 13,   y: 85, width: 25,  height: 0 },
+  };
+
+  // Positioned on the P3C photo: the screen is top left on the grey body (y 41-48%), the tool
+  // dock runs across under it (50-57%), then the chamber (57-87%) with the bed at 81-87%
+  private P3CEntityUX: { [key: string]: EntityUX | undefined } = {
+    power:             { x: 93,   y: 10, width: 20,  height: 0 },
+    print_progress:    { x: 28,   y: 6,  width: 25,  height: 0 },
+    remaining_time:    { x: 28,   y: 11, width: 100, height: 0 },
+    end_time:          { x: 62,   y: 11, width: 100, height: 0 },
+    chamber_light:     { x: 17,   y: 24, width: 20,  height: 0 },
+    chamber_fan_speed: { x: 83,   y: 24, width: 70,  height: 0, click_target: "chamber_fan" },
+    nozzle_temp:       { x: 50,   y: 31, width: 25,  height: 0, click_target: "target_nozzle_temperature" },
+    chamber_temp:      { x: 83,   y: 33, width: 20,  height: 0 },
+    second_light:      { x: 17,   y: 35, width: 20,  height: 0 },
+    humidity:          { x: 83,   y: 42, width: 20,  height: 0 },
+    aux_fan_speed:     { x: 17,   y: 60, width: 70,  height: 0, click_target: "aux_fan" },
+    cover_image:       { x: 50,   y: 60, width: 50,  height: 50 },
+    door_open:         { x: 83,   y: 60, width: 20,  height: 0 },
+    power_usage:       { x: 17,   y: 85, width: 25,  height: 0 },
+    bed_temp:          { x: 50,   y: 87, width: 25,  height: 0, click_target: "target_bed_temperature" },
+    stage:             { x: 50,   y: 97, width: 300, height: 0 },
   };
 
   private X1CEntityUX: { [key: string]: EntityUX | undefined } = {
     power:             { x: 95.5, y: 10, width: 20,  height: 0 },
     print_progress:    { x: 29,   y: 6,  width: 25,  height: 0 },
     remaining_time:    { x: 29,   y: 11, width: 100, height: 0 },
+    end_time:          { x: 57,   y: 11, width: 100, height: 0 },
     chamber_light:     { x: 13,   y: 24, width: 20,  height: 0 },
     chamber_fan_speed: { x: 86,   y: 24, width: 70,  height: 0, click_target: "chamber_fan" },
     nozzle_temp:       { x: 50,   y: 31, width: 25,  height: 0, click_target: "target_nozzle_temperature" },
     chamber_temp:      { x: 86,   y: 33, width: 20,  height: 0 },
+    second_light:      { x: 13,   y: 35, width: 20,  height: 0 },
     humidity:          { x: 86,   y: 42, width: 20,  height: 0 },
     aux_fan_speed:     { x: 13,   y: 60, width: 70,  height: 0, click_target: "aux_fan" },
     cover_image:       { x: 50,   y: 60, width: 50,  height: 50 },
+    door_open:         { x: 86,   y: 60, width: 20,  height: 0 },
+    power_usage:       { x: 13,   y: 85, width: 25,  height: 0 },
     bed_temp:          { x: 50,   y: 88, width: 25,  height: 0, click_target: "target_bed_temperature" },
     stage:             { x: 50,   y: 95, width: 300, height: 0 },
-    door_open:         { x: 86,   y: 60, width: 20,  height: 0 },
-    end_time:       { x: 57, y: 11, width: 100, height: 0 },
-    second_light:   { x: 13, y: 35, width: 20, height: 0 },
-    power_usage:    { x: 13, y: 85, width: 25, height: 0 },
   };
 
   private EntityUX: { [key: string]: any } = {
@@ -317,6 +341,7 @@ export class PrintStatusCard extends EntityProvider {
     P1P: this.P1PEntityUX,
     P1S: this.P1SEntityUX,
     P2S: this.P2SEntityUX,
+    P3C: this.P3CEntityUX,
     X1:  this.X1CEntityUX,
     X1C: this.X1CEntityUX,
     X1E: this.X1CEntityUX,
@@ -329,8 +354,7 @@ export class PrintStatusCard extends EntityProvider {
   private _show_camera_feed: boolean = false
   private _cover_progress: boolean = false
   private _hide_controls: boolean = false
-  private _show_end_time: boolean = false
-  private _show_percentage: boolean = false
+  private _ams_style: "spool" | "gauge" = "spool";
   private _cover_position: "left" | "right" = "left"
   private _camera_position: "left" | "right" = "right"
 
@@ -428,8 +452,7 @@ export class PrintStatusCard extends EntityProvider {
     this._show_camera_feed = !!config.show_camera_feed;
     this._cover_progress = !!config.cover_progress;
     this._hide_controls = !!config.hide_controls;
-    this._show_end_time = !!config.show_end_time;
-    this._show_percentage = !!config.show_percentage;
+    this._ams_style = config.ams_style === "gauge" ? "gauge" : "spool";
     this._cover_position = (config.cover_position === "right" ? "right" : "left");
     this._camera_position = (config.camera_position === "left" ? "left" : "right");
     this._device_id = config.printer;
@@ -518,8 +541,7 @@ export class PrintStatusCard extends EntityProvider {
           .coverProgress=${this._cover_progress}
           .showVideoFeed=${this._default_to_camera}
           .hideControls=${this._hide_controls}
-          .showEndTime=${this._show_end_time}
-          .showPercentage=${this._show_percentage}
+          .amsStyle=${this._ams_style}
           _device_id=${this._device_id}
           @video-toggled=${this._onVideoToggled}
         ></a1-screen-card>
@@ -533,8 +555,6 @@ export class PrintStatusCard extends EntityProvider {
           .showPrinterName=${this._show_printer_name}
           .showCover=${this._show_cover}
           .showCameraFeed=${this._show_camera_feed}
-          .showEndTime=${this._show_end_time}
-          .showPercentage=${this._show_percentage}
           .showCoverPosition=${this._cover_position}
           .showCameraPosition=${this._camera_position}
           _device_id=${this._device_id}
@@ -551,6 +571,7 @@ export class PrintStatusCard extends EntityProvider {
               })}
             </div>
           </div>
+          <panda-accessories .printerDeviceId=${this._device_id}></panda-accessories>
         </ha-card>
       `;
     }
@@ -757,9 +778,7 @@ export class PrintStatusCard extends EntityProvider {
           </div>`;
 
         case "end_time":
-          const endTime = this._show_end_time
-            ? helpers.getFormattedEndTime(this._hass, this._deviceEntities)
-            : "";
+          const endTime = helpers.getFormattedEndTime(this._hass, this._deviceEntities);
           if (!endTime) {
             return html``;
           }

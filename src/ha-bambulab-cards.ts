@@ -3,6 +3,8 @@ import "./cards/ams-card/ams-card";
 console.info("🐼 Loaded: AMS Card");
 import "./cards/ams-graphic-card/ams-graphic-card";
 console.info("🐼 Loaded: AMS Graphic Card");
+import "./cards/ams-gauge-card/ams-gauge-card";
+console.info("🐼 Loaded: AMS Gauge Card");
 import "./cards/error-card/error-card";
 console.info("🐼 Loaded: Error Card");
 import "./cards/print-control-card/print-control-card";

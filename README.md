@@ -38,7 +38,7 @@ For questions and help, join us on [Discord](https://discord.gg/rsUHAW3DKz).
 | Card | Type | What it shows |
 |---|---|---|
 | [Print Status](#print-status-card) | `custom:ha-bambulab-print_status-card` | Your printer with live values, in a graphic, simple or minimal style |
-| [AMS](#ams-card) | `custom:ha-bambulab-ams-card` | One AMS unit's spools, humidity and temperature, including the H3C's nine-spool AMS 3H |
+| [AMS](#ams-card) | `custom:ha-bambulab-ams-card` | One AMS unit's spools, humidity and temperature, including the H3C's nine-spool AMS 3H and the P3C's seven-spool AMS 3P |
 | [AMS Graphic](#ams-graphic-card) | `custom:ha-bambulab-ams-graphic-card` | The AMS drawn with fill levels and labels |
 | [Spool](#spool-card) | `custom:ha-bambulab-spool-card` | A single spool: the external spool or one AMS slot |
 | [Print Control](#print-control-card) | `custom:ha-bambulab-print_control-card` | Speed, pause, resume, stop and skip objects |
@@ -63,6 +63,16 @@ Three styles:
 | Light theme | Dark theme |
 |---|---|
 | ![Print Status card, graphic style, light theme](https://raw.githubusercontent.com/greghesp/ha-bambulab/main/docs/images/readme/print-status-light.png) | ![Print Status card, graphic style, dark theme](https://raw.githubusercontent.com/greghesp/ha-bambulab/main/docs/images/readme/print-status-dark.png) |
+
+**BIQU Panda devices.** When a Panda Breath, Panda PWR or Panda Status is
+linked to the printer in the integration, every style adds a row of chips:
+the chamber temperature (glowing while the Panda Breath heats), the drying
+time left while it dries filament, the Panda PWR's power draw, and the
+Panda Status light. Tap a chip for its details, or tap the light to switch
+it. The Panda PWR chip only opens its details, since its outlet usually
+powers the printer.
+
+![Print Status card chips for a Panda Breath, Panda PWR and Panda Status](https://raw.githubusercontent.com/greghesp/ha-bambulab/main/docs/images/readme/print-status-panda.png)
 
 ```yaml
 type: custom:ha-bambulab-print_status-card
@@ -107,6 +117,9 @@ outline turns orange. The AMS 3H has no single humidity or temperature
 reading, so the info bar shows the other zone's instead. Tap a reading to
 open it. The AMS 3H always uses the vector style.
 
+**AMS 3P (P3C).** Also laid out like the unit, with trays 2, 4 and 6 behind
+1, 3, 5 and 7. The info bar shows the readings of each zone it reports.
+
 ![AMS card in vector style with info bar](https://raw.githubusercontent.com/greghesp/ha-bambulab/main/docs/images/readme/ams-card-vector.png)
 
 | AMS 3H, dry box drying | AMS 3H, dry box idle |
@@ -116,24 +129,49 @@ open it. The AMS 3H always uses the vector style.
 ```yaml
 type: custom:ha-bambulab-ams-card
 ams: <AMS device id>
-style: vector             # vector or graphic
 show_info_bar: true       # humidity and temperature bar
+show_nozzle_assignment: true # defaults on for X2D and H2C
 show_humidity_percentage: true   # false shows the 1 to 5 index instead
 subtitle: AMS 1
 show_type: true           # filament type on each spool
+filament_label: name      # name (full spool name) or type (e.g. PLA)
 spool_anim_reflection: true
 spool_anim_wiggle: true
 # Optional overrides
 custom_humidity: sensor.my_ams_humidity
 custom_temperature: sensor.my_ams_temperature
-custom_remaining_1: sensor.tray_1_remaining   # one per tray: _1 to _4, or _1 to _9 on an AMS 3H
+custom_remaining_1: sensor.tray_1_remaining   # one per tray: _1 to _4, _1 to _9 on an AMS 3H or _1 to _7 on an AMS 3P
 ```
+
+**External AMS heater.** When an AMS has a SUNLU AMS Heater or EIBOS
+Series X set up in the integration (switched by a smart plug), the info bar
+adds a heater chip: **Off**, **On**, **Auto** (drying mode waiting for the
+humidity to rise), **Drying**, or **Limit** once the heater hits its
+maximum runtime. Tap it to open drying mode.
+
+![AMS card info bar with the external heater drying](https://raw.githubusercontent.com/greghesp/ha-bambulab/main/docs/images/readme/ams-card-heater.png)
 
 ### AMS Graphic card
 
-Draws the unit itself (AMS, AMS 2 Pro, AMS HT) with spool fill levels and
-optional labels. There's no drawing of the AMS 3H yet, so use the
-[AMS card](#ams-card) for it.
+Draws the AMS, AMS 2 Pro and AMS HT with spool fill levels and optional
+labels. On the AMS 3H and AMS 3P it draws the staggered spool rows and
+their corresponding PrintTools. The AMS 3P has trays 2, 4 and 6 in the
+back row and 1, 3, 5 and 7 in front. To use this layout, select an AMS
+that the integration identifies as an AMS 3P.
+
+The AMS 3H and AMS 3P are shown as a photo of the unit (cut from the H3C and P3C printer
+images), with the chamber and dry box readings and the printer's print tools (nozzle size,
+and the filament each one holds) along the bottom. The AMS 3P shows a dry box only when its
+optional dryer module reports two slots. Use the AMS Gauge card for circular spool gauges.
+
+```yaml
+type: custom:ha-bambulab-ams-graphic-card
+ams: <AMS 3H or AMS 3P device id>
+show_info_bar: true       # chamber and dry box readings
+show_nozzle_assignment: true # defaults on for X2D and H2C
+show_labels: true
+show_empty_label: false
+```
 
 ![AMS Graphic card for an AMS 2 Pro](https://raw.githubusercontent.com/greghesp/ha-bambulab/main/docs/images/readme/ams-card-graphic.png)
 
@@ -141,10 +179,29 @@ optional labels. There's no drawing of the AMS 3H yet, so use the
 type: custom:ha-bambulab-ams-graphic-card
 ams: <AMS device id>
 show_info_bar: true
-show_title: true
+show_nozzle_assignment: true # defaults on for X2D and H2C
 subtitle: AMS 2 Pro
 show_labels: true
 label_mode: type          # type (e.g. PLA) or name (spool name)
+show_empty_label: false
+custom_temperature: sensor.my_ams_temperature
+custom_humidity: sensor.my_ams_humidity
+```
+
+### AMS Gauge card
+
+Displays circular spool gauges for the AMS, AMS 2 Pro, AMS HT, AMS 3H and AMS 3P. The AMS
+and AMS 2 Pro show four gauges across the full card width. The AMS HT shows one gauge in a
+single quarter-width column. The AMS 3H and AMS 3P use their unit-specific layout, including
+the print tools and nozzle sizes beneath the gauges.
+
+```yaml
+type: custom:ha-bambulab-ams-gauge-card
+ams: <AMS device id>
+show_info_bar: true
+show_nozzle_assignment: true # defaults on for X2D and H2C
+show_labels: true         # false hides the spool labels
+label_mode: type          # type, name, or keep show_labels false for none
 show_empty_label: false
 custom_temperature: sensor.my_ams_temperature
 custom_humidity: sensor.my_ams_humidity
@@ -163,6 +220,7 @@ tray: 1                   # 1 to 4 for an AMS, 1 to 9 for an AMS 3H
 show_info_bar: true
 subtitle: External spool
 show_type: true
+label_mode: type          # type, name, or set show_type false for none
 spool_anim_reflection: true
 spool_anim_wiggle: true
 ```
@@ -269,8 +327,52 @@ done.
 |---|---|
 | `npm start` | Watch, rebuild and serve on port 4000 |
 | `npm run build` | Production build into `dist/`, ignoring type errors |
-| `npm run build:strict` | Production build that fails on type errors. CI runs this on every push and PR |
+| `npm run build:strict` | Production build that fails on type errors; this is run by CI |
+| `npm run test:unit` | Run Vitest unit tests |
+| `npm run test:visual` | Run Playwright visual regression tests |
+| `npm run test:visual:update` | Update Playwright screenshot baselines |
+| `npm run test` | Run unit and visual tests |
 | `npm run format` | Format the code with Prettier |
+
+### Testing
+
+Unit tests use Vitest and cover pure TypeScript helpers and geometry calculations.
+Visual tests use Playwright to render real custom elements with deterministic mock
+Home Assistant data, then compare screenshots against baselines in
+`tests/visual/snapshots/`.
+
+Install the test dependencies and Chromium browser once:
+
+```bash
+npm ci
+npx playwright install --with-deps chromium
+```
+
+Run all tests:
+
+```bash
+npm run test
+```
+
+Run one type of test separately:
+
+```bash
+npm run test:unit
+npm run test:visual
+```
+
+The visual suite covers the AMS, AMS Graphic and AMS Gauge cards across 1, 4, 7
+and 9 spool configurations, plus title, info-bar and spool-label variations.
+Review visual changes carefully before updating the approved baselines:
+
+```bash
+npm run test:visual:update
+npm run test:visual
+```
+
+Only commit updated screenshots that correspond to intentional visual changes.
+The PR workflow runs the strict build, unit tests and visual tests. Direct-push
+checks run for `main`; pull requests run independently of direct pushes.
 
 ### Layout
 
@@ -323,6 +425,7 @@ Report card problems on
 [ha-bambulab's issues](https://github.com/greghesp/ha-bambulab/issues?q=label%3Afrontend)
 with the **frontend** label. Read the
 [contributing guide](https://docs.page/greghesp/ha-bambulab/misc/contributing),
-open PRs against `main`, and make sure `npm run build:strict` passes.
+open PRs against `main`, and make sure `npm run build:strict` and
+`npm run test` pass.
 
 If you feel these custom cards are valuable and want to support them in other ways, you can [buy Greg a coffee](https://Ko-fi.com/greghesp).
