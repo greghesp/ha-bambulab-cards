@@ -103,7 +103,7 @@ function a2pText(hass, key) {
 const ams3hAvailable = (s) =>
   !!s && !["unknown", "unavailable"].includes(s.state) && !s.attributes?.restored;
 const ams3hValidColor = (c) => typeof c === "string" && /^#[\da-f]{6}([\da-f]{2})?$/i.test(c);
-// What the integration reports as the name and type of a filament it does not know
+// What the integration reports as the type of a filament it does not know, and its label on the card
 const UNKNOWN_FILAMENT = "?";
 const ams3hTrue = (v) => v === true || v === "true";
 // Studio alternates front/back trays along a common tool axis.
@@ -117,9 +117,16 @@ function ams3hSlotData(state, entity, number, hass) {
   const a = state?.attributes || {};
   const offline = !ams3hAvailable(state);
   const empty = !offline && trayIsEmpty(state);
-  // A loaded spool whose filament nobody has set: the tooltip says so, the spool gets no label
+  // A loaded spool whose filament nobody has set: "?" on the spool, spelled out in the tooltip
   const unknown =
     !offline && !empty && (ams3hTrue(a.unknown) || !a.type || a.type === UNKNOWN_FILAMENT);
+  const material = offline
+    ? a2pText(hass, "offline")
+    : empty
+      ? a2pText(hass, "emptySlot")
+      : unknown
+        ? a2pText(hass, "unknownMaterial")
+        : a.type;
   const remain = a.remain == null ? -1 : Number(a.remain);
   const pct = Number.isFinite(remain) && remain >= 0 ? `${Math.min(100, remain)}%` : "";
   const amount =
@@ -131,15 +138,9 @@ function ams3hSlotData(state, entity, number, hass) {
     empty,
     amount,
     pct,
-    unknown,
     name: a.name || a.type || "",
-    material: offline
-      ? a2pText(hass, "offline")
-      : empty
-        ? a2pText(hass, "emptySlot")
-        : unknown
-          ? a2pText(hass, "unknownMaterial")
-          : a.type,
+    material,
+    label: unknown ? UNKNOWN_FILAMENT : material,
     color: visibleFilamentColor(a.color),
     colors: Array.isArray(a.cols)
       ? a.cols.filter(ams3hValidColor).map(visibleFilamentColor).slice(0, 8)
@@ -757,9 +758,7 @@ export class Ams3hGraphic extends LitElement {
     const label = s.external ? `${s.number}-EXT` : s.number;
     const labelMode =
       this._config.show_labels === false ? "none" : this._config.label_mode || "type";
-    const typeLabel = s.unknown ? "" : s.material;
-    const spoolLabel =
-      labelMode === "name" && s.name !== UNKNOWN_FILAMENT ? s.name || typeLabel : typeLabel;
+    const spoolLabel = labelMode === "name" ? s.name || s.label : s.label;
     const title = `${label} · ${s.material} · ${s.name} · ${s.remaining}${active ? a2pText(this?._hass, "inUse") : ""}`;
     const dryingMark = drying
       ? `<g class="drying-indicator" role="img" aria-label="${a2pText(this._hass, "dryingStatus")}"><title>${a2pText(this._hass, "dryingStatus")}</title><g transform="translate(${x + 49} ${y + 13})" fill="none" stroke="var(--a2p-warm)" stroke-width="2.5" stroke-linecap="round"><path d="M3 23C-2 18 8 13 3 8M11 23C6 18 16 13 11 3M19 23C14 18 24 13 19 8"/></g></g><path class="drying-frame" d="M${x - 72} ${y + 3}H${x + 72}A12 12 0 0 1 ${x + 84} ${y + 15}V${y + 180}A12 12 0 0 1 ${x + 72} ${y + 192}H${x - 72}A12 12 0 0 1 ${x - 84} ${y + 180}V${y + 15}A12 12 0 0 1 ${x - 72} ${y + 3}Z"/>`
@@ -777,7 +776,7 @@ export class Ams3hGraphic extends LitElement {
         <rect class="slot-frame" x="${x - 87}" y="${y}" width="174" height="195" rx="15"/>${dryingMark}
         <rect class="slot-number" x="${x - 77}" y="${y + 10}" width="${s.external ? 82 : 29}" height="29" rx="14" fill="#343434"/>
         ${ams3hText(x - 63, y + 34, label, 25, s.external ? "" : 'text-anchor="middle"')}
-        <g transform="translate(${x} ${y + 93})" class="spool">${gauge}</g>${labelMode !== "none" && spoolLabel && (!s.empty || this._config.show_empty_label) ? ams3hText(x, materialY, spoolLabel.length > 13 ? spoolLabel.slice(0, 12) + "…" : spoolLabel, 25, 'class="slot-label" text-anchor="middle"') : ""}</g>`;
+        <g transform="translate(${x} ${y + 93})" class="spool">${gauge}</g>${labelMode !== "none" && (!s.empty || this._config.show_empty_label) ? ams3hText(x, materialY, spoolLabel.length > 13 ? spoolLabel.slice(0, 12) + "…" : spoolLabel, 25, 'class="slot-label" text-anchor="middle"') : ""}</g>`;
   }
   _ams3hPath(s, active) {
     const x = ams3h3pSlotX(s.number, s.count),

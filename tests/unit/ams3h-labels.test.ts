@@ -43,12 +43,12 @@ describe("AMS 3H / 3P filament labels", () => {
   afterEach(() => document.body.replaceChildren());
 
   for (const [style, gauge] of [["photo", false], ["gauge", true]] as const) {
-    it(`draws no label on an unknown filament (${style})`, async () => {
+    it(`labels an unknown filament with a question mark (${style})`, async () => {
       for (const label_mode of ["type", "name"]) {
         const slot = await slotTwo(UNKNOWN, { label_mode }, gauge);
         expect(slot.getAttribute("data-entity")).toBe(`sensor.${AMS}_tray_2`);
-        expect(drawn(slot).filter((text) => /unkno|\?/i.test(text || ""))).toEqual([]);
-        // The tooltip still says why there is no label
+        expect(drawn(slot).filter((text) => /unkno|\?/i.test(text || ""))).toEqual(["?"]);
+        // The tooltip still says what the question mark means
         expect(slot.querySelector("title")?.textContent).toContain("Unknown material");
         document.body.replaceChildren();
       }
