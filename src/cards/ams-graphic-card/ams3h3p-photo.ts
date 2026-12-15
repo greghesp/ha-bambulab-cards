@@ -128,6 +128,7 @@ export interface PhotoSlot {
   number: number;
   offline: boolean;
   empty: boolean;
+  unknown: boolean; // loaded, but its filament is not set: drawn without a label
   amount: number; // 20-95, how full the spool is drawn
   material: string;
   name: string;
@@ -368,7 +369,7 @@ export function renderAms3h3pPhoto(g: Ams3h3pPhotoGeo, o: PhotoOptions, inUse: s
     if (o.showRemaining && known(s)) {
       out += chip(cx, front ? g.frontPctY : g.backPctY, s.remaining, 20, 30, w - 12);
     }
-    if (o.showLabels && (!(s.empty || s.offline) || o.showEmptyLabel)) {
+    if (o.showLabels && !s.unknown && (!(s.empty || s.offline) || o.showEmptyLabel)) {
       const type = s.material.length > 6 ? s.material.slice(0, 5) + "…" : s.material;
       out += chip(cx, front ? g.frontLabelY : g.backLabelY, type, 28, 42, w - 4);
     }
