@@ -111,12 +111,13 @@ export class AmsGraphicCard extends LitElement {
     if (this._resolve().variantKey === "ht") {
       return { columns: layout.grid_columns * 3, min_columns: layout.grid_min_columns * 3, rows: "auto" };
     }
-    // getLayoutOptions counts columns out of 4; getGridOptions counts out of 12
+    // getLayoutOptions counts columns out of 4; getGridOptions counts out of 12.
+    // Use the SVG's natural aspect ratio instead of forcing AMS / AMS 2 PRO to five grid rows,
+    // otherwise the fixed card height leaves large empty bands above and below the artwork.
     return {
       columns: layout.grid_columns * 3,
       min_columns: layout.grid_min_columns * 3,
-      rows: layout.grid_rows,
-      min_rows: layout.grid_min_rows,
+      rows: "auto",
     };
   }
 

@@ -78,7 +78,7 @@ const AMS_LIKE: Pick<
   | "vb"
   | "mech"
 > = {
-  centers: [105.75, 234.5, 364.25, 492.75],
+  centers: [155.75, 284.5, 414.25, 542.75],
   spW: 101,
   spH: 265,
   spY: 19,
@@ -87,8 +87,9 @@ const AMS_LIKE: Pick<
   matCap: 0.9,
   labelY: 268,
   fade: "a2p",
-  /* The artwork spans x 62-637 and y 8-356 of the 700x360 canvas, plus 12 units of padding */
-  vb: [50, -4, 600, 368],
+  /* Keep equal 12-unit padding above and below the artwork while retaining full-width side padding. */
+  vb: [0, -4, 700, 372],
+  mech: true,
 };
 
 /* Units without a drawing */
