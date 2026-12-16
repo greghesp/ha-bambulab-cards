@@ -319,7 +319,7 @@
             name: empty ? "Empty" : unknown ? "?" : `${namePrefix}${trayNames[slot - 1]}`,
             type: empty ? "Empty" : unknown ? "?" : trayTypes[slot - 1],
             cols: empty || unknown ? [] : [color],
-            color: empty || unknown ? "#00000000" : color,
+            color: empty ? "none" : unknown ? "#00000000" : color,
             empty,
             unknown,
           },
