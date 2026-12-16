@@ -66,22 +66,22 @@ test("AMS Graphic card, dark theme", async ({ page }) => {
 });
 
 test("Print Status card, light theme", async ({ page }) => {
-  await openFixture(page, "card=print-status&theme=light&width=400");
+  await openFixture(page, "card=print-status&theme=light&width=400&printer=printer_x1c&connected_ams=on");
   await expect(page.locator("#card")).toHaveScreenshot("print-status-x1c-light.png");
 });
 
 test("Print Status card in a narrow column", async ({ page }) => {
-  await openFixture(page, "card=print-status&theme=light&width=400&printer=printer_x1c");
+  await openFixture(page, "card=print-status&theme=light&width=400&printer=printer_x1c&connected_ams=on");
   await expect(page.locator("#card")).toHaveScreenshot("print-status-x1c-narrow.png");
 });
 
 test("Print Status H3C card in a narrow column", async ({ page }) => {
-  await openFixture(page, "card=print-status&theme=light&width=400&printer=printer_h3c");
+  await openFixture(page, "card=print-status&theme=light&width=400&printer=printer_h3c&connected_ams=on");
   await expect(page.locator("#card")).toHaveScreenshot("print-status-h3c-narrow.png");
 });
 
 test("Print Status P3C card in a narrow column", async ({ page }) => {
-  await openFixture(page, "card=print-status&theme=light&width=400&printer=printer_p3c");
+  await openFixture(page, "card=print-status&theme=light&width=400&printer=printer_p3c&connected_ams=on");
   await expect(page.locator("#card")).toHaveScreenshot("print-status-p3c-narrow.png");
 });
 
@@ -110,6 +110,18 @@ const amsOptions = [
 ];
 
 for (const amsCard of amsCards) {
+  for (const trayState of ["empty", "unknown"] as const) {
+    test(`${amsCard.label}, 1 spool, ${trayState}`, async ({ page }) => {
+      await openFixture(
+        page,
+        `card=${amsCard.card}&theme=light&width=720&spools=1&tray_state=${trayState}&title=on&info=on&labels=on`,
+      );
+      await expect(page.locator("#card")).toHaveScreenshot(
+        `${amsCard.card}-1-spool-${trayState}.png`,
+      );
+    });
+  }
+
   test.describe(amsCard.label, () => {
     for (const amsModel of amsModels) {
       for (const options of amsOptions) {
@@ -121,6 +133,26 @@ for (const amsCard of amsCards) {
           );
           const structure = await page.evaluate(() => {
             const card = document.querySelector("#card > *") as any;
+            const states = card?._hass?.states ?? {};
+            const zoneStates = Object.values(states)
+              .filter((state: any) => state.entity_id.startsWith("sensor.ams_fixture_zone_"));
+            const trays = Object.values(states)
+              .filter((state: any) => state.entity_id.startsWith("sensor.ams_fixture_tray_"))
+              .map((state: any) => ({
+                slot: state.attributes.slot,
+                empty: state.attributes.empty,
+                unknown: state.attributes.unknown,
+                color: state.attributes.color,
+                name: state.attributes.name,
+                type: state.attributes.type,
+              }));
+            const vectorCard = card?.shadowRoot?.querySelector("vector-ams-card");
+            const spoolHosts = [...(vectorCard?.shadowRoot?.querySelectorAll("ha-bambulab-ams-spools, ha-bambulab-vector-ams") ?? [])]
+              .flatMap((host: any) => [...(host.shadowRoot?.querySelectorAll("ha-bambulab-spool") ?? [])]);
+            const spoolLabels = spoolHosts.map((spool: any) => ({
+              slot: states[spool.entity_id]?.attributes?.slot,
+              label: spool.shadowRoot?.querySelector(".ha-bambulab-spool-info")?.textContent?.trim(),
+            }));
             return {
               subtitle: card?._config?.subtitle,
               showTitle: card?._config?.show_title,
@@ -130,11 +162,40 @@ for (const amsCard of amsCards) {
               showLabels: card?._config?.show_labels,
               showType: card?._config?.show_type,
               labelMode: card?._config?.label_mode,
+              trays,
+              spoolLabels,
+              zones: zoneStates.map((state: any) => ({
+                zone: state.attributes.zone,
+                slots: state.attributes.slots,
+              })),
             };
           });
           expect(structure.showInfoBar).toBe(options.info === "on");
           expect(Boolean(structure.showLabels ?? structure.showType)).toBe(options.labels === "on");
           expect(Boolean(structure.subtitle)).toBe(options.title === "on");
+          if (amsCard.card === "ams") {
+            if (options.labels === "on" && amsModel.spools > 1) {
+              expect(structure.spoolLabels.find((spool) => spool.slot === (amsModel.spools === 9 ? 6 : 2))?.label)
+                .toBe("Empty");
+              expect(structure.spoolLabels.find((spool) => spool.slot === 3)?.label).toBe("?");
+            } else if (options.labels === "off") {
+              expect(structure.spoolLabels.every((spool) => spool.label === undefined)).toBe(true);
+            }
+          }
+          if (amsModel.spools === 7) {
+            expect(structure.zones).toEqual([
+              { zone: 1, slots: [1, 2, 3, 4, 5, 6, 7] },
+              { zone: 1, slots: [1, 2, 3, 4, 5, 6, 7] },
+            ]);
+          }
+          if (amsModel.spools > 1) {
+            const emptySlot = amsModel.spools === 9 ? 6 : 2;
+            expect(structure.trays.find((tray) => tray.empty)).toMatchObject({ slot: emptySlot, name: "Empty", type: "Empty" });
+            expect(structure.trays.find((tray) => tray.unknown)).toMatchObject({ slot: 3, name: "?", type: "?" });
+            expect(structure.trays.filter((tray) => tray.empty)).toHaveLength(1);
+            expect(structure.trays.filter((tray) => tray.unknown)).toHaveLength(1);
+            expect(structure.trays.filter((tray) => !tray.empty && !tray.unknown).every((tray) => tray.color)).toBe(true);
+          }
           const mountedTag = await page.evaluate(() => (document.querySelector("#card > *") as HTMLElement)?.tagName?.toLowerCase());
           const expectedTag = amsCard.card === "ams-gauge"
             ? "ha-bambulab-ams-gauge-card"
@@ -179,6 +240,8 @@ for (const theme of ["light", "dark"] as const) {
       const sensorIcons = Array.from(shadow?.querySelectorAll(".ha-bambulab-ssc-sensors ha-icon") ?? [])
         .filter((icon: any) => icon.shadowRoot?.querySelector("svg") !== null).length;
       const screenRect = screen?.getBoundingClientRect();
+      const swatches = [...(shadow?.querySelectorAll(".ams svg rect[stroke=\"#808080\"]") || [])]
+        .map((rect: SVGRectElement) => rect.getAttribute("fill"));
       return {
         width: Math.round(screenRect?.width ?? 0),
         height: Math.round(screenRect?.height ?? 0),
@@ -192,6 +255,7 @@ for (const theme of ["light", "dark"] as const) {
         }),
         sensors: shadow?.querySelectorAll(".sensor").length ?? 0,
         ams: shadow?.querySelectorAll(".ams").length ?? 0,
+        swatches,
       };
     });
     expect(structure).toEqual({
@@ -203,17 +267,101 @@ for (const theme of ["light", "dark"] as const) {
       controlsVisible: true,
       sensors: 4,
       ams: 1,
+      swatches: [
+        "#F0F0F0", "#1976D2", "#888888", "#795548",
+        "#22A041", "#888888", "#FF9800", "#00BCD4", "#607D8B",
+      ],
     });
     await expect(page.locator("#card")).toHaveScreenshot(`print-status-main-${theme}.png`);
   });
 
   test(`Print Status H3C AMS view with spools, ${theme} theme`, async ({ page }) => {
     await openPrintStatusAmsView(page, theme, "spool");
+    const consistency = await page.locator("ha-bambulab-print_status-card").evaluate((card: any) => {
+      const screen = card.shadowRoot?.querySelector("a1-screen-card");
+      const shadow = screen?.shadowRoot;
+      const selected = shadow?.querySelector(".ams-selector-item.selected svg");
+      const swatches = [...(selected?.querySelectorAll('rect[stroke="#808080"]') || [])]
+        .map((rect: SVGRectElement) => ({
+          fill: rect.getAttribute("fill"),
+          emptyMark: [...(selected?.querySelectorAll("line") || [])].filter((line) =>
+            line.getAttribute("x1") === String(Number(rect.getAttribute("x")) + 1)
+          ).length === 2,
+        }));
+      const states = card._hass?.states || {};
+      const vector = shadow?.querySelector("ha-bambulab-vector-ams");
+      const bodySpools = [...(vector?.shadowRoot?.querySelectorAll("ha-bambulab-spool") || [])] as any[];
+      return {
+        swatches,
+        bodySlots: bodySpools.map((spool) => states[spool.entity_id]?.attributes?.slot),
+        bodyEmpty: bodySpools.some((spool) =>
+          spool.entity_id === "sensor.ams_3h_tray_6"
+          && spool.shadowRoot?.querySelector(".v-solid-roll")
+        ),
+      };
+    });
+    expect(consistency).toEqual({
+      swatches: [
+        { fill: "#F0F0F0", emptyMark: false },
+        { fill: "#1976D2", emptyMark: false },
+        { fill: "#888888", emptyMark: true },
+        { fill: "#795548", emptyMark: false },
+        { fill: "#22A041", emptyMark: false },
+        { fill: "#888888", emptyMark: false },
+        { fill: "#FF9800", emptyMark: false },
+        { fill: "#00BCD4", emptyMark: false },
+        { fill: "#607D8B", emptyMark: false },
+      ],
+      bodySlots: [2, 4, 6, 8, 1, 3, 5, 7, 9],
+      bodyEmpty: true,
+    });
     await expect(page.locator("#card")).toHaveScreenshot(`print-status-h3c-ams-spools-${theme}.png`);
   });
 
   test(`Print Status H3C AMS view with gauges, ${theme} theme`, async ({ page }) => {
     await openPrintStatusAmsView(page, theme, "gauge");
+    const consistency = await page.locator("ha-bambulab-print_status-card").evaluate((card: any) => {
+      const screen = card.shadowRoot?.querySelector("a1-screen-card");
+      const shadow = screen?.shadowRoot;
+      const selected = shadow?.querySelector(".ams-selector-item.selected svg");
+      const swatches = [...(selected?.querySelectorAll('rect[stroke="#808080"]') || [])]
+        .map((rect: SVGRectElement) => ({
+          fill: rect.getAttribute("fill"),
+          emptyMark: [...(selected?.querySelectorAll("line") || [])].filter((line) =>
+            line.getAttribute("x1") === String(Number(rect.getAttribute("x")) + 1)
+          ).length === 2,
+        }));
+      const graphic = shadow?.querySelector("bambu-lab-ams3h-graphic");
+      const bodySlots = [...(graphic?.shadowRoot?.querySelectorAll(".slot[data-slot]") || [])]
+        .map((slot: SVGElement) => ({
+          number: Number(slot.getAttribute("data-slot")),
+          empty: slot.classList.contains("empty"),
+          offline: slot.classList.contains("offline"),
+        }));
+      return { swatches, bodySlots };
+    });
+    expect(consistency.swatches).toEqual([
+      { fill: "#F0F0F0", emptyMark: false },
+      { fill: "#1976D2", emptyMark: false },
+      { fill: "#888888", emptyMark: true },
+      { fill: "#795548", emptyMark: false },
+      { fill: "#22A041", emptyMark: false },
+      { fill: "#888888", emptyMark: false },
+      { fill: "#FF9800", emptyMark: false },
+      { fill: "#00BCD4", emptyMark: false },
+      { fill: "#607D8B", emptyMark: false },
+    ]);
+    expect(consistency.bodySlots).toEqual([
+      { number: 1, empty: false, offline: false },
+      { number: 2, empty: false, offline: false },
+      { number: 3, empty: false, offline: false },
+      { number: 4, empty: false, offline: false },
+      { number: 5, empty: false, offline: false },
+      { number: 6, empty: true, offline: false },
+      { number: 7, empty: false, offline: false },
+      { number: 8, empty: false, offline: false },
+      { number: 9, empty: false, offline: false },
+    ]);
     await expect(page.locator("#card")).toHaveScreenshot(`print-status-h3c-ams-gauges-${theme}.png`);
   });
 }
