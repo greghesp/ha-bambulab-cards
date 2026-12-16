@@ -9,6 +9,7 @@ export default defineConfig({
   reporter: "list",
   expect: {
     toHaveScreenshot: {
+      animations: "disabled",
       maxDiffPixelRatio: 0.02,
       threshold: 0.2,
     },
@@ -30,7 +31,7 @@ export default defineConfig({
   webServer: {
     command: "npm run test:visual:serve",
     url: "http://127.0.0.1:4173",
-    reuseExistingServer: true,
+    reuseExistingServer: false,
     timeout: 120_000,
   },
 });
