@@ -148,6 +148,24 @@
           disabled_by: null,
           via_device_id: "printer_h3c",
         },
+        ams_2_x1c: {
+          id: "ams_2_x1c",
+          name: "AMS 2 Pro X1C",
+          name_by_user: "AMS 2 Pro X1C",
+          manufacturer: "Bambu Lab",
+          model: "AMS 2 Pro",
+          disabled_by: null,
+          via_device_id: "printer_x1c",
+        },
+        ams_2_p3c: {
+          id: "ams_2_p3c",
+          name: "AMS 2 Pro P3C",
+          name_by_user: "AMS 2 Pro P3C",
+          manufacturer: "Bambu Lab",
+          model: "AMS 2 Pro",
+          disabled_by: null,
+          via_device_id: "printer_p3c",
+        },
         ams_2_one: {
           id: "ams_2_one",
           name: "AMS 2 Pro 1",
@@ -274,21 +292,43 @@
       const titleOn = params.get("title") !== "off";
       const infoOn = params.get("info") !== "off";
       const labelsOn = params.get("labels") !== "off";
+      const emptyLabelsOn = params.get("empty_labels") === "on";
 
       const trayColors = ["#22A041", "#F0F0F0", "#E53935", "#1976D2", "#FF9800", "#9C27B0", "#00BCD4", "#795548", "#607D8B"];
       const trayNames = ["Green PLA", "White PLA", "Red PETG", "Blue TPU", "Orange PLA", "Purple ABS", "Cyan PETG", "Brown PLA", "Gray PA"];
       const trayTypes = ["PLA", "PLA", "PETG", "TPU", "PLA", "ABS", "PETG", "PLA", "PA"];
+      const trayRemain = [72, 45, 91, 18, 63, 37, 82, 55, 29];
       const trayCount = [1, 4, 7, 9].includes(spoolCount) ? spoolCount : 4;
+      const trayStateOverride = params.get("tray_state");
+
+      function mockTray(slot, count, namePrefix = "", activeSlot = 1) {
+        const empty = count === 1
+          ? trayStateOverride === "empty"
+          : slot === (count === 9 ? 6 : 2);
+        const unknown = count === 1
+          ? trayStateOverride === "unknown"
+          : slot === 3;
+        const color = trayColors[slot - 1];
+        return {
+          state: empty ? "Empty" : unknown ? "?" : slot === activeSlot ? "active" : "idle",
+          attributes: {
+            slot,
+            active: !empty && !unknown && slot === activeSlot,
+            in_use: !empty && !unknown && slot === activeSlot,
+            remain: empty || unknown ? -1 : trayRemain[slot - 1],
+            name: empty ? "Empty" : unknown ? "?" : `${namePrefix}${trayNames[slot - 1]}`,
+            type: empty ? "Empty" : unknown ? "?" : trayTypes[slot - 1],
+            cols: empty || unknown ? [] : [color],
+            color: empty || unknown ? "#00000000" : color,
+            empty,
+            unknown,
+          },
+        };
+      }
+
       for (let slot = 1; slot <= trayCount; slot++) {
-        addEntity(`sensor.ams_fixture_tray_${slot}`, "ams_fixture", "tray", slot === trayCount ? "active" : "idle", {
-          slot,
-          active: slot === trayCount,
-          in_use: slot === trayCount,
-          remain: [72, 45, 91, 18, 63, 37, 82, 55, 29][slot - 1],
-          name: trayNames[slot - 1],
-          type: trayTypes[slot - 1],
-          cols: [trayColors[slot - 1]],
-        });
+        const tray = mockTray(slot, trayCount, "", trayCount);
+        addEntity(`sensor.ams_fixture_tray_${slot}`, "ams_fixture", "tray", tray.state, tray.attributes);
       }
       addEntity("sensor.ams_fixture_temperature", "ams_fixture", "ams_temp", "27", { unit_of_measurement: "°C", device_class: "temperature" });
       addEntity("sensor.ams_fixture_humidity", "ams_fixture", "humidity", "35", { unit_of_measurement: "%", device_class: "humidity" });
@@ -303,25 +343,30 @@
       }
 
       if (spoolCount === 9 || amsModel === "AMS 3H") {
-        addEntity("sensor.ams_fixture_zone_1_temperature", "ams_fixture", "zone_temperature", "28", { zone: 1, slots: [1, 3, 5, 7, 9], unit_of_measurement: "°C", device_class: "temperature" });
-        addEntity("sensor.ams_fixture_zone_1_humidity", "ams_fixture", "zone_humidity", "38", { zone: 1, slots: [1, 3, 5, 7, 9], unit_of_measurement: "%", device_class: "humidity" });
-        addEntity("sensor.ams_fixture_zone_2_temperature", "ams_fixture", "zone_temperature", "26", { zone: 2, slots: [2, 4], unit_of_measurement: "°C", device_class: "temperature" });
-        addEntity("sensor.ams_fixture_zone_2_humidity", "ams_fixture", "zone_humidity", "32", { zone: 2, slots: [2, 4], unit_of_measurement: "%", device_class: "humidity" });
-        addEntity("sensor.ams_fixture_drying_remaining", "ams_fixture", "remaining_drying_time", "0", { unit_of_measurement: "min", dry_setting: { dry_duration: 0 }, slots: [2, 4] });
+        addEntity("sensor.ams_fixture_zone_1_temperature", "ams_fixture", "zone_temperature", "28", { zone: 1, slots: [1, 2, 3, 4, 5, 7, 9], unit_of_measurement: "°C", device_class: "temperature" });
+        addEntity("sensor.ams_fixture_zone_1_humidity", "ams_fixture", "zone_humidity", "38", { zone: 1, slots: [1, 2, 3, 4, 5, 7, 9], unit_of_measurement: "%", device_class: "humidity" });
+        addEntity("sensor.ams_fixture_zone_2_temperature", "ams_fixture", "zone_temperature", "26", { zone: 2, slots: [6, 8], unit_of_measurement: "°C", device_class: "temperature" });
+        addEntity("sensor.ams_fixture_zone_2_humidity", "ams_fixture", "zone_humidity", "32", { zone: 2, slots: [6, 8], unit_of_measurement: "%", device_class: "humidity" });
+        addEntity("sensor.ams_fixture_drying_remaining", "ams_fixture", "remaining_drying_time", "0", { unit_of_measurement: "min", dry_setting: { dry_duration: 0 }, slots: [6, 8] });
       }
       if (spoolCount === 7 || amsModel === "AMS 3P") {
-        addEntity("sensor.ams_fixture_zone_1_temperature", "ams_fixture", "zone_temperature", "28", { zone: 1, slots: [1, 3, 5, 7], unit_of_measurement: "°C", device_class: "temperature" });
-        addEntity("sensor.ams_fixture_zone_1_humidity", "ams_fixture", "zone_humidity", "38", { zone: 1, slots: [1, 3, 5, 7], unit_of_measurement: "%", device_class: "humidity" });
-        addEntity("sensor.ams_fixture_zone_2_temperature", "ams_fixture", "zone_temperature", "26", { zone: 2, slots: [2, 4, 6], unit_of_measurement: "°C", device_class: "temperature" });
-        addEntity("sensor.ams_fixture_zone_2_humidity", "ams_fixture", "zone_humidity", "32", { zone: 2, slots: [2, 4, 6], unit_of_measurement: "%", device_class: "humidity" });
+        addEntity("sensor.ams_fixture_zone_1_temperature", "ams_fixture", "zone_temperature", "28", { zone: 1, slots: [1, 2, 3, 4, 5, 6, 7], unit_of_measurement: "°C", device_class: "temperature" });
+        addEntity("sensor.ams_fixture_zone_1_humidity", "ams_fixture", "zone_humidity", "38", { zone: 1, slots: [1, 2, 3, 4, 5, 6, 7], unit_of_measurement: "%", device_class: "humidity" });
       }
 
-      const zoneOverrides = (spoolCount === 7 || spoolCount === 9) ? {
-        zone_1_temperature_entity: "sensor.ams_fixture_zone_1_temperature",
-        zone_1_humidity_entity: "sensor.ams_fixture_zone_1_humidity",
-        zone_2_temperature_entity: "sensor.ams_fixture_zone_2_temperature",
-        zone_2_humidity_entity: "sensor.ams_fixture_zone_2_humidity",
-      } : {};
+      const zoneOverrides = spoolCount === 7
+        ? {
+            zone_1_temperature_entity: "sensor.ams_fixture_zone_1_temperature",
+            zone_1_humidity_entity: "sensor.ams_fixture_zone_1_humidity",
+          }
+        : spoolCount === 9
+          ? {
+              zone_1_temperature_entity: "sensor.ams_fixture_zone_1_temperature",
+              zone_1_humidity_entity: "sensor.ams_fixture_zone_1_humidity",
+              zone_2_temperature_entity: "sensor.ams_fixture_zone_2_temperature",
+              zone_2_humidity_entity: "sensor.ams_fixture_zone_2_humidity",
+            }
+          : {};
 
       let card;
       if (cardType === "print-status") {
@@ -363,7 +408,7 @@
           show_humidity: infoOn,
           show_labels: labelsOn,
           label_mode: labelsOn ? "type" : "none",
-          show_empty_label: false,
+          show_empty_label: emptyLabelsOn,
           show_remaining: true,
         });
       } else {
@@ -380,13 +425,15 @@
           show_type: labelsOn,
           show_labels: labelsOn,
           label_mode: labelsOn ? "type" : "none",
-          show_empty_label: false,
+          show_empty_label: emptyLabelsOn,
           show_remaining: true,
         });
       }
 
       if (params.get("connected_ams") === "on") {
         const connectedAms = [
+          { id: "ams_2_x1c", count: 4, active: true },
+          { id: "ams_2_p3c", count: 4, active: true },
           { id: "ams_3h", count: 9, active: true },
           { id: "ams_2_one", count: 4, active: false },
           { id: "ams_2_two", count: 4, active: false },
@@ -396,22 +443,15 @@
         for (const ams of connectedAms) {
           addEntity(`sensor.${ams.id}_active`, ams.id, "active_ams", ams.active ? "on" : "off", {});
           for (let slot = 1; slot <= ams.count; slot++) {
-            addEntity(`sensor.${ams.id}_tray_${slot}`, ams.id, "tray", slot === 1 ? "active" : "idle", {
-              slot,
-              active: slot === 1,
-              in_use: slot === 1,
-              remain: [72, 45, 91, 18, 63, 37, 82, 55, 29][slot - 1],
-              name: [`${ams.id} Green PLA`, `${ams.id} White PLA`, `${ams.id} Red PETG`, `${ams.id} Blue TPU`, `${ams.id} Orange PLA`, `${ams.id} Purple ABS`, `${ams.id} Cyan PETG`, `${ams.id} Brown PLA`, `${ams.id} Gray PA`][slot - 1],
-              type: ["PLA", "PLA", "PETG", "TPU", "PLA", "ABS", "PETG", "PLA", "PA"][slot - 1],
-              cols: [trayColors[Math.min(slot - 1, trayColors.length - 1)]],
-            });
+            const tray = mockTray(slot, ams.count, `${ams.id} `);
+            addEntity(`sensor.${ams.id}_tray_${slot}`, ams.id, "tray", tray.state, tray.attributes);
           }
         }
-        addEntity("sensor.ams_3h_zone_1_temperature", "ams_3h", "zone_temperature", "28", { zone: 1, slots: [1, 3, 5, 7, 9], unit_of_measurement: "°C", device_class: "temperature" });
-        addEntity("sensor.ams_3h_zone_1_humidity", "ams_3h", "zone_humidity", "38", { zone: 1, slots: [1, 3, 5, 7, 9], unit_of_measurement: "%", device_class: "humidity" });
-        addEntity("sensor.ams_3h_zone_2_temperature", "ams_3h", "zone_temperature", "26", { zone: 2, slots: [2, 4], unit_of_measurement: "°C", device_class: "temperature" });
-        addEntity("sensor.ams_3h_zone_2_humidity", "ams_3h", "zone_humidity", "32", { zone: 2, slots: [2, 4], unit_of_measurement: "%", device_class: "humidity" });
-        addEntity("sensor.ams_3h_drying_remaining", "ams_3h", "remaining_drying_time", "0", { unit_of_measurement: "min", dry_setting: { dry_duration: 0 }, slots: [2, 4] });
+        addEntity("sensor.ams_3h_zone_1_temperature", "ams_3h", "zone_temperature", "28", { zone: 1, slots: [1, 2, 3, 4, 5, 7, 9], unit_of_measurement: "°C", device_class: "temperature" });
+        addEntity("sensor.ams_3h_zone_1_humidity", "ams_3h", "zone_humidity", "38", { zone: 1, slots: [1, 2, 3, 4, 5, 7, 9], unit_of_measurement: "%", device_class: "humidity" });
+        addEntity("sensor.ams_3h_zone_2_temperature", "ams_3h", "zone_temperature", "26", { zone: 2, slots: [6, 8], unit_of_measurement: "°C", device_class: "temperature" });
+        addEntity("sensor.ams_3h_zone_2_humidity", "ams_3h", "zone_humidity", "32", { zone: 2, slots: [6, 8], unit_of_measurement: "%", device_class: "humidity" });
+        addEntity("sensor.ams_3h_drying_remaining", "ams_3h", "remaining_drying_time", "0", { unit_of_measurement: "min", dry_setting: { dry_duration: 0 }, slots: [6, 8] });
         addEntity("sensor.printer_h3c_active_tray", "printer_h3c", "active_tray", "1", { slot: 1 });
         addEntity("sensor.printer_h3c_print_status", "printer_h3c", "print_status", "running", {});
         for (let tool = 1; tool <= 2; tool++) {

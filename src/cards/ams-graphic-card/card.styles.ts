@@ -93,13 +93,12 @@ export default css`
     display: block;
   }
 
-  /* Fill the row with flex when the grid fixes the height; otherwise fall back to the natural
-     viewBox height */
+  /* Let the SVG's natural viewBox aspect ratio determine the card height. */
   .art {
     display: block;
     width: 100%;
-    flex: 1 1 auto;
-    min-height: 0;
+    height: auto;
+    flex: none;
   }
 
   .art.ht {

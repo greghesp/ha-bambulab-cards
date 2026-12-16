@@ -32,7 +32,7 @@ const A2P_MESSAGES = {
   },
   emptySlot: {
     zh: "空槽",
-    en: "Empty slot",
+    en: "Empty",
   },
   offline: {
     zh: "离线",
