@@ -110,6 +110,29 @@ const amsOptions = [
 ];
 
 for (const amsCard of amsCards) {
+  if (amsCard.card !== "ams") {
+    for (const amsModel of amsModels.filter((model) => model.spools === 7 || model.spools === 9)) {
+      test(`${amsCard.label}, ${amsModel.spools} spools, empty labels`, async ({ page }) => {
+        await openFixture(
+          page,
+          `card=${amsCard.card}&theme=light&width=720&spools=${amsModel.spools}&title=on&info=on&labels=on&empty_labels=on`,
+        );
+        const emptyLabels = await page.locator("#card").evaluate((card) => {
+          const host = card.firstElementChild as any;
+          const root = host?.shadowRoot;
+          const graphic = root?.querySelector("bambu-lab-ams3h-graphic");
+          return [...(graphic?.shadowRoot?.querySelectorAll(".slot-label, .chip-text") ?? [])]
+            .map((label) => label.textContent?.trim())
+            .filter((label) => label === "Empty");
+        });
+        expect(emptyLabels).toEqual(["Empty"]);
+        await expect(page.locator("#card")).toHaveScreenshot(
+          `${amsCard.card}-${amsModel.spools}-spools-empty-labels.png`,
+        );
+      });
+    }
+  }
+
   for (const trayState of ["empty", "unknown"] as const) {
     test(`${amsCard.label}, 1 spool, ${trayState}`, async ({ page }) => {
       await openFixture(
@@ -240,8 +263,14 @@ for (const theme of ["light", "dark"] as const) {
       const sensorIcons = Array.from(shadow?.querySelectorAll(".ha-bambulab-ssc-sensors ha-icon") ?? [])
         .filter((icon: any) => icon.shadowRoot?.querySelector("svg") !== null).length;
       const screenRect = screen?.getBoundingClientRect();
-      const swatches = [...(shadow?.querySelectorAll(".ams svg rect[stroke=\"#808080\"]") || [])]
-        .map((rect: SVGRectElement) => rect.getAttribute("fill"));
+      const miniSvg = shadow?.querySelector(".ams svg");
+      const swatches = [...(miniSvg?.querySelectorAll('rect[stroke="#808080"]') || [])]
+        .map((rect: SVGRectElement) => ({
+          fill: rect.getAttribute("fill"),
+          emptyMark: [...(miniSvg?.querySelectorAll("line") || [])].filter((line) =>
+            line.getAttribute("x1") === String(Number(rect.getAttribute("x")) + 1)
+          ).length === 2,
+        }));
       return {
         width: Math.round(screenRect?.width ?? 0),
         height: Math.round(screenRect?.height ?? 0),
@@ -268,8 +297,15 @@ for (const theme of ["light", "dark"] as const) {
       sensors: 4,
       ams: 1,
       swatches: [
-        "#F0F0F0", "#1976D2", "#888888", "#795548",
-        "#22A041", "#888888", "#FF9800", "#00BCD4", "#607D8B",
+        { fill: "#F0F0F0", emptyMark: false },
+        { fill: "#1976D2", emptyMark: false },
+        { fill: "#00000000", emptyMark: true },
+        { fill: "#795548", emptyMark: false },
+        { fill: "#22A041", emptyMark: false },
+        { fill: "#00000000", emptyMark: false },
+        { fill: "#FF9800", emptyMark: false },
+        { fill: "#00BCD4", emptyMark: false },
+        { fill: "#607D8B", emptyMark: false },
       ],
     });
     await expect(page.locator("#card")).toHaveScreenshot(`print-status-main-${theme}.png`);
@@ -304,10 +340,10 @@ for (const theme of ["light", "dark"] as const) {
       swatches: [
         { fill: "#F0F0F0", emptyMark: false },
         { fill: "#1976D2", emptyMark: false },
-        { fill: "#888888", emptyMark: true },
+        { fill: "#00000000", emptyMark: true },
         { fill: "#795548", emptyMark: false },
         { fill: "#22A041", emptyMark: false },
-        { fill: "#888888", emptyMark: false },
+        { fill: "#00000000", emptyMark: false },
         { fill: "#FF9800", emptyMark: false },
         { fill: "#00BCD4", emptyMark: false },
         { fill: "#607D8B", emptyMark: false },
@@ -343,10 +379,10 @@ for (const theme of ["light", "dark"] as const) {
     expect(consistency.swatches).toEqual([
       { fill: "#F0F0F0", emptyMark: false },
       { fill: "#1976D2", emptyMark: false },
-      { fill: "#888888", emptyMark: true },
+      { fill: "#00000000", emptyMark: true },
       { fill: "#795548", emptyMark: false },
       { fill: "#22A041", emptyMark: false },
-      { fill: "#888888", emptyMark: false },
+      { fill: "#00000000", emptyMark: false },
       { fill: "#FF9800", emptyMark: false },
       { fill: "#00BCD4", emptyMark: false },
       { fill: "#607D8B", emptyMark: false },

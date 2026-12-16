@@ -292,6 +292,7 @@
       const titleOn = params.get("title") !== "off";
       const infoOn = params.get("info") !== "off";
       const labelsOn = params.get("labels") !== "off";
+      const emptyLabelsOn = params.get("empty_labels") === "on";
 
       const trayColors = ["#22A041", "#F0F0F0", "#E53935", "#1976D2", "#FF9800", "#9C27B0", "#00BCD4", "#795548", "#607D8B"];
       const trayNames = ["Green PLA", "White PLA", "Red PETG", "Blue TPU", "Orange PLA", "Purple ABS", "Cyan PETG", "Brown PLA", "Gray PA"];
@@ -309,7 +310,7 @@
           : slot === 3;
         const color = trayColors[slot - 1];
         return {
-          state: empty ? "Empty" : slot === activeSlot ? "active" : "idle",
+          state: empty ? "Empty" : unknown ? "?" : slot === activeSlot ? "active" : "idle",
           attributes: {
             slot,
             active: !empty && !unknown && slot === activeSlot,
@@ -318,7 +319,7 @@
             name: empty ? "Empty" : unknown ? "?" : `${namePrefix}${trayNames[slot - 1]}`,
             type: empty ? "Empty" : unknown ? "?" : trayTypes[slot - 1],
             cols: empty || unknown ? [] : [color],
-            color: empty || unknown ? "#888888" : color,
+            color: empty || unknown ? "#00000000" : color,
             empty,
             unknown,
           },
@@ -407,7 +408,7 @@
           show_humidity: infoOn,
           show_labels: labelsOn,
           label_mode: labelsOn ? "type" : "none",
-          show_empty_label: false,
+          show_empty_label: emptyLabelsOn,
           show_remaining: true,
         });
       } else {
@@ -424,7 +425,7 @@
           show_type: labelsOn,
           show_labels: labelsOn,
           label_mode: labelsOn ? "type" : "none",
-          show_empty_label: false,
+          show_empty_label: emptyLabelsOn,
           show_remaining: true,
         });
       }

@@ -61,7 +61,8 @@ describe("AMS 3H / 3P filament labels", () => {
     it(`still labels an empty slot when asked to (${style})`, async () => {
       const empty = { empty: true, name: "Empty", type: "Empty", color: "#00000000" };
       const texts = drawn(await slotTwo(empty, { show_empty_label: true }, gauge));
-      expect(texts.some((text) => text?.startsWith("Empty"))).toBe(true);
+      expect(texts).toContain("Empty");
+      expect(texts).not.toContain("Empty slot");
     });
   }
 });
