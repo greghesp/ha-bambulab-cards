@@ -229,6 +229,10 @@ export default css`
     overflow: ellipsis;
   }
 
+  .ha-bambulab-spool-info.hidden {
+    visibility: hidden;
+  }
+
   .ha-bambulab-spool-modal-container {
     display: grid;
     grid-template-columns: repeat(2, 1fr);

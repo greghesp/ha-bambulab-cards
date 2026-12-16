@@ -110,8 +110,7 @@ const amsOptions = [
 ];
 
 for (const amsCard of amsCards) {
-  if (amsCard.card !== "ams") {
-    for (const amsModel of amsModels.filter((model) => model.spools === 7 || model.spools === 9)) {
+  for (const amsModel of amsModels.filter((model) => model.spools > 1)) {
       test(`${amsCard.label}, ${amsModel.spools} spools, empty labels`, async ({ page }) => {
         await openFixture(
           page,
@@ -120,8 +119,22 @@ for (const amsCard of amsCards) {
         const emptyLabels = await page.locator("#card").evaluate((card) => {
           const host = card.firstElementChild as any;
           const root = host?.shadowRoot;
+          if (host?.tagName.toLowerCase() === "ha-bambulab-ams-card") {
+            const vectorCard = root?.querySelector("vector-ams-card");
+            return [...(vectorCard?.shadowRoot?.querySelectorAll("ha-bambulab-ams-spools, ha-bambulab-vector-ams") ?? [])]
+              .flatMap((component: any) => [...(component.shadowRoot?.querySelectorAll("ha-bambulab-spool") ?? [])])
+              .map((spool: any) => spool.shadowRoot?.querySelector(".ha-bambulab-spool-info")?.textContent?.trim())
+              .filter((label) => label === "Empty");
+          }
+          const gauges = root?.querySelector("ha-bambulab-ams-gauges");
+          if (gauges) {
+            return [...(gauges.shadowRoot?.querySelectorAll(".gauge-label") ?? [])]
+              .map((label) => label.textContent?.trim())
+              .filter((label) => label === "Empty");
+          }
           const graphic = root?.querySelector("bambu-lab-ams3h-graphic");
-          return [...(graphic?.shadowRoot?.querySelectorAll(".slot-label, .chip-text") ?? [])]
+          const graphicRoot = graphic?.shadowRoot ?? root;
+          return [...(graphicRoot?.querySelectorAll(".slot-label, .chip-text, .spool-label, text") ?? [])]
             .map((label) => label.textContent?.trim())
             .filter((label) => label === "Empty");
         });
@@ -131,7 +144,6 @@ for (const amsCard of amsCards) {
         );
       });
     }
-  }
 
   for (const trayState of ["empty", "unknown"] as const) {
     test(`${amsCard.label}, 1 spool, ${trayState}`, async ({ page }) => {
@@ -172,10 +184,15 @@ for (const amsCard of amsCards) {
             const vectorCard = card?.shadowRoot?.querySelector("vector-ams-card");
             const spoolHosts = [...(vectorCard?.shadowRoot?.querySelectorAll("ha-bambulab-ams-spools, ha-bambulab-vector-ams") ?? [])]
               .flatMap((host: any) => [...(host.shadowRoot?.querySelectorAll("ha-bambulab-spool") ?? [])]);
-            const spoolLabels = spoolHosts.map((spool: any) => ({
-              slot: states[spool.entity_id]?.attributes?.slot,
-              label: spool.shadowRoot?.querySelector(".ha-bambulab-spool-info")?.textContent?.trim(),
-            }));
+            const spoolLabels = spoolHosts.map((spool: any) => {
+              const label = spool.shadowRoot?.querySelector(".ha-bambulab-spool-info");
+              return {
+                slot: states[spool.entity_id]?.attributes?.slot,
+                label: label?.textContent?.trim(),
+                labelHidden: label?.classList.contains("hidden") ?? false,
+                height: spool.getBoundingClientRect().height,
+              };
+            });
             return {
               subtitle: card?._config?.subtitle,
               showTitle: card?._config?.show_title,
@@ -198,8 +215,11 @@ for (const amsCard of amsCards) {
           expect(Boolean(structure.subtitle)).toBe(options.title === "on");
           if (amsCard.card === "ams") {
             if (options.labels === "on" && amsModel.spools > 1) {
-              expect(structure.spoolLabels.find((spool) => spool.slot === (amsModel.spools === 9 ? 6 : 2))?.label)
-                .toBe("Empty");
+              const emptySpool = structure.spoolLabels.find((spool) => spool.slot === (amsModel.spools === 9 ? 6 : 2));
+              expect(emptySpool?.label).toBe("");
+              expect(emptySpool?.labelHidden).toBe(true);
+              expect(emptySpool?.height).toBeGreaterThan(0);
+              expect(emptySpool?.height).toBe(structure.spoolLabels.find((spool) => spool.slot === 1)?.height);
               expect(structure.spoolLabels.find((spool) => spool.slot === 3)?.label).toBe("?");
             } else if (options.labels === "off") {
               expect(structure.spoolLabels.every((spool) => spool.label === undefined)).toBe(true);

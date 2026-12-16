@@ -82,6 +82,12 @@ export class AmsCardEditor extends LitElement {
             selector: { boolean: true },
           },
           {
+            name: "show_empty_label",
+            label: "Show label on empty slots",
+            selector: { boolean: true },
+            default: false,
+          },
+          {
             name: "spool_label",
             label: "Spool label",
             selector: {
@@ -165,6 +171,7 @@ export class AmsCardEditor extends LitElement {
             show_temperature: show.temperature,
             show_humidity: show.humidity,
             show_remaining: this._config?.show_remaining !== false,
+            show_empty_label: this._config?.show_empty_label === true,
             spool_label: spoolLabel,
           }}
           .schema=${schema}

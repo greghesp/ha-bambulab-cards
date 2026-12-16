@@ -11,6 +11,7 @@ import { consume } from "@lit/context";
 @customElement("vector-ams-card")
 export class VectorAmsCard extends LitElement {
   @property() public showType;
+  @property({ type: Boolean }) public showEmptyLabel = false;
   @property() public filamentLabel: "name" | "type" = "name";
   @property() public spoolAnimReflection;
   @property() public spoolAnimWiggle;
@@ -30,6 +31,7 @@ export class VectorAmsCard extends LitElement {
         .entity_id="${spool.entity_id}"
         .remaining_entity=${this.customRemaining?.[spool.entity_id]}
         .show_type=${this.showType}
+        .show_empty_label=${this.showEmptyLabel}
         .spool_anim_reflection=${this.spoolAnimReflection}
         .spool_anim_wiggle=${this.spoolAnimWiggle}
       ></ha-bambulab-spool>
@@ -49,6 +51,7 @@ export class VectorAmsCard extends LitElement {
                 .zones=${this._entities.zones}
                 .customRemaining=${this.customRemaining}
                 .showType=${this.showType}
+                .showEmptyLabel=${this.showEmptyLabel}
                 .filamentLabel=${this.filamentLabel}
                 .spoolAnimReflection=${this.spoolAnimReflection}
                 .spoolAnimWiggle=${this.spoolAnimWiggle}
@@ -75,6 +78,7 @@ export class VectorAmsCard extends LitElement {
               .customRemaining=${this.customRemaining}
               .dryingEntity=${dryingEntity}
               .showType=${this.showType}
+              .showEmptyLabel=${this.showEmptyLabel}
               .filamentLabel=${this.filamentLabel}
               .spoolAnimReflection=${this.spoolAnimReflection}
               .spoolAnimWiggle=${this.spoolAnimWiggle}

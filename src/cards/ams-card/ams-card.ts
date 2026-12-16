@@ -50,6 +50,7 @@ export class AMS_CARD extends LitElement {
   @state() private _deviceId: any;
   @state() private _states;
   @state() private _showType;
+  @state() private _showEmptyLabel = false;
   @state() private _filamentLabel: "name" | "type" = "name";
   @state() private _spoolAnimReflection;
   @state() private _spoolAnimWiggle;
@@ -163,6 +164,7 @@ export class AMS_CARD extends LitElement {
     this._showInfoBar["title"] = config.subtitle === "" ? nothing : config.subtitle;
     this.#updateInfoOptions();
     this._showType = config.show_type ? true : false;
+    this._showEmptyLabel = config.show_empty_label === true;
     this._filamentLabel = config.filament_label === "type" ? "type" : "name";
     this._spoolAnimReflection = (config.spool_anim_reflection == undefined) ? true : config.spool_anim_reflection;
     this._spoolAnimWiggle = config.spool_anim_wiggle == undefined ? false : config.spool_anim_wiggle;
@@ -290,6 +292,7 @@ export class AMS_CARD extends LitElement {
       <vector-ams-card
         .customRemaining=${customRemaining}
         .showType=${this._showType}
+        .showEmptyLabel=${this._showEmptyLabel}
         .filamentLabel=${this._filamentLabel}
         .spoolAnimReflection=${this._spoolAnimReflection}
         .spoolAnimWiggle=${this._spoolAnimWiggle}

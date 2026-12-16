@@ -14,6 +14,7 @@ export class Spool extends LitElement {
   private hass;
 
   @property({ type: Boolean }) public show_type: boolean = false;
+  @property({ type: Boolean }) public show_empty_label: boolean = true;
   @property({ type: String }) public type_display_mode: "name" | "type" = "name";
   @property({ type: Boolean }) public spool_anim_reflection: boolean = true;
   @property({ type: Boolean }) public spool_anim_wiggle: boolean = true;
@@ -119,8 +120,13 @@ export class Spool extends LitElement {
           ${this.show_type
             ? html` <div class="ha-bambulab-spool-info-container">
                 <div class="ha-bambulab-spool-info-wrapper">
-                  <div class="ha-bambulab-spool-info">
-                    ${getTrayText(this.hass, this.entity_id, this.type_display_mode)}
+                  <div
+                    class="ha-bambulab-spool-info ${this.hass.states[this.entity_id]?.attributes.empty && !this.show_empty_label ? "hidden" : ""}"
+                    aria-hidden=${this.hass.states[this.entity_id]?.attributes.empty && !this.show_empty_label}
+                  >
+                    ${this.hass.states[this.entity_id]?.attributes.empty && !this.show_empty_label
+                      ? nothing
+                      : getTrayText(this.hass, this.entity_id, this.type_display_mode)}
                   </div>
                 </div>
               </div>`
