@@ -1,3 +1,5 @@
+import { getContrastingTextColor } from "../../../utils/helpers";
+
 export interface SpoolGaugeOptions {
   colors: string[];
   amount: number;
@@ -39,6 +41,7 @@ export function renderSpoolGauge(options: SpoolGaugeOptions): string {
         ` stroke-dashoffset="${(-index * amount) / colors.length}" transform="rotate(-90)"/>`
     )
     .join("");
+  const percentageColor = getContrastingTextColor(colors[0]);
   const reduceMotion =
     typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const bandMask = amount > 0 && !reduceMotion
@@ -62,6 +65,6 @@ export function renderSpoolGauge(options: SpoolGaugeOptions): string {
     `<stop stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#000" stop-opacity=".16"/>` +
     `</linearGradient></defs><circle r="51" fill="#282828" stroke="#686868" stroke-width="3"/>` +
     `${segments}<circle r="46" fill="url(#${id}-shade)"/><circle r="20" fill="#131313" stroke="#555" stroke-width="4"/>` +
-    `${percentage ? `<text x="0" y="${percentageY}" font-size="18" text-anchor="middle" fill="#e8e8e8">${escapeXml(percentage)}</text>` : ""}` +
+    `${percentage ? `<text x="0" y="${percentageY}" font-size="18" text-anchor="middle" style="fill:${percentageColor}">${escapeXml(percentage)}</text>` : ""}` +
     `<path d="M35 0h9" stroke="#888" stroke-opacity=".5" stroke-width="6" stroke-linecap="round"/>${spin}</g>`;
 }
