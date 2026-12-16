@@ -14,11 +14,10 @@
         --ha-card-background: #ffffff;
         --primary-text-color: #212121;
         --secondary-text-color: #727272;
+        --rgb-primary-text-color: 33, 33, 33;
         --primary-color: #03a9f4;
         --divider-color: #e0e0e0;
-        --control-background: #e5e5e5;
-        --text-primary: #212121;
-        --text-secondary: #727272;
+        --secondary-background-color: #e5e5e5;
         --error-color: #d32f2f;
       }
       body.dark {
@@ -28,11 +27,10 @@
         --ha-card-background: #1c1c1c;
         --primary-text-color: #e1e1e1;
         --secondary-text-color: #9b9b9b;
+        --rgb-primary-text-color: 225, 225, 225;
         --primary-color: #03a9f4;
         --divider-color: #383838;
-        --control-background: #2a2a2a;
-        --text-primary: #e1e1e1;
-        --text-secondary: #9b9b9b;
+        --secondary-background-color: #2a2a2a;
         --error-color: #ef5350;
       }
       body {
@@ -395,6 +393,8 @@
           filament_label: "name",
           show_empty_label: emptyLabelsOn,
           show_remaining: true,
+          spool_anim_reflection: false,
+          spool_anim_wiggle: false,
         });
       } else if (cardType === "ams-gauge") {
         card = document.createElement("ha-bambulab-ams-gauge-card");
