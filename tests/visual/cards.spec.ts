@@ -286,6 +286,7 @@ for (const theme of ["light", "dark"] as const) {
       const sensorValue = shadow?.querySelector(".sensor-value") as HTMLElement | null;
       const sensorTarget = shadow?.querySelector(".sensor-target-value") as HTMLElement | null;
       const controlIcon = shadow?.querySelector(".ha-bambulab-ssc-control-button ha-icon") as HTMLElement | null;
+      const coverFallback = shadow?.querySelector(".cover-image-fallback") as HTMLElement | null;
       const controlIcons = Array.from(shadow?.querySelectorAll(".ha-bambulab-ssc-control-button ha-icon") ?? [])
         .filter((icon: any) => Boolean(icon.shadowRoot?.querySelector("svg"))).length;
       const sensorIcons = Array.from(shadow?.querySelectorAll(".ha-bambulab-ssc-sensors ha-icon") ?? [])
@@ -316,6 +317,7 @@ for (const theme of ["light", "dark"] as const) {
         textColor: sensorValue ? getComputedStyle(sensorValue).color : "",
         sensorTargetColor: sensorTarget ? getComputedStyle(sensorTarget).color : "",
         controlIconColor: controlIcon ? getComputedStyle(controlIcon).color : "",
+        coverFallbackColor: coverFallback ? getComputedStyle(coverFallback).backgroundColor : "",
         swatches,
       };
     });
@@ -332,6 +334,7 @@ for (const theme of ["light", "dark"] as const) {
       textColor: theme === "light" ? "rgb(33, 33, 33)" : "rgb(225, 225, 225)",
       sensorTargetColor: theme === "light" ? "rgb(114, 114, 114)" : "rgb(155, 155, 155)",
       controlIconColor: theme === "light" ? "rgb(33, 33, 33)" : "rgb(225, 225, 225)",
+      coverFallbackColor: "rgba(0, 0, 0, 0)",
       swatches: [
         { fill: "#F0F0F0", emptyMark: false },
         { fill: "#1976D2", emptyMark: false },

@@ -883,7 +883,7 @@ export default css`
     align-items: center;
     justify-content: center;
     color: var(--text-secondary);
-    background: black;
+    background: transparent;
   }
 
   .cover-image-fallback ha-icon {
