@@ -15,6 +15,7 @@ export class VectorAms extends LitElement {
   @property({ attribute: false }) public layout!: Ams3h3pLayout<{ entity_id: string }>;
   @property({ attribute: false }) public zones: AmsZone[] = [];
   @property() public showType;
+  @property({ type: Boolean }) public showEmptyLabel = true;
   @property() public filamentLabel: "name" | "type" = "name";
   @property() public spoolAnimReflection;
   @property() public spoolAnimWiggle;
@@ -35,6 +36,7 @@ export class VectorAms extends LitElement {
         .entity_id="${spool.entity_id}"
         .remaining_entity=${this.customRemaining?.[spool.entity_id]}
         .show_type=${this.showType}
+        .show_empty_label=${this.showEmptyLabel}
         .type_display_mode=${this.filamentLabel}
         .spool_anim_reflection=${this.spoolAnimReflection}
         .spool_anim_wiggle=${this.spoolAnimWiggle}

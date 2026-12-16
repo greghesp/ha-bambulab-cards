@@ -12,6 +12,7 @@ export class AmsSpools extends LitElement {
   @property({ attribute: false }) public customRemaining: { [entity_id: string]: string } = {};
   @property({ attribute: false }) public dryingEntity?: string;
   @property({ type: Boolean }) public showType = false;
+  @property({ type: Boolean }) public showEmptyLabel = true;
   @property() public filamentLabel: "name" | "type" = "name";
   @property({ type: Boolean }) public spoolAnimReflection = true;
   @property({ type: Boolean }) public spoolAnimWiggle = true;
@@ -41,6 +42,7 @@ export class AmsSpools extends LitElement {
               .remaining_entity=${this.customRemaining?.[entityId]}
               .drying_entity=${this.dryingEntity}
               .show_type=${this.showType}
+              .show_empty_label=${this.showEmptyLabel}
               .type_display_mode=${this.filamentLabel}
               .spool_anim_reflection=${this.spoolAnimReflection}
               .spool_anim_wiggle=${this.spoolAnimWiggle}
