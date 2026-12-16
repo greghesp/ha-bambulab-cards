@@ -2,12 +2,21 @@ import { css } from "lit";
 
 export default css`
   :host {
-    --dark-background: #1c1c1c;
-    --text-primary: #ffffff;
-    --text-secondary: #888888;
+    --dark-background: var(--ha-card-background, var(--card-background-color, #1c1c1c));
+    --text-primary: var(--primary-text-color, #ffffff);
+    --text-secondary: var(--secondary-text-color, #888888);
     --accent-color: #4caf50;
-    --control-background: rgba(255, 255, 255, 0.1);
-    --divider-color: rgba(255, 255, 255, 0.1);
+    --screen-control-background: var(
+      --control-background,
+      var(--secondary-background-color, rgba(var(--rgb-primary-text-color, 127, 127, 127), 0.1))
+    );
+    --screen-divider-color: var(
+      --divider-color,
+      rgba(var(--rgb-primary-text-color, 127, 127, 127), 0.1)
+    );
+    --control-hover-background: rgba(var(--rgb-primary-text-color, 127, 127, 127), 0.2);
+    --control-active-background: rgba(var(--rgb-primary-text-color, 127, 127, 127), 0.3);
+    --control-disabled-background: rgba(var(--rgb-primary-text-color, 127, 127, 127), 0.1);
   }
 
   .ha-bambulab-ssc {
@@ -47,7 +56,7 @@ export default css`
     box-sizing: border-box;
     border-radius: 4px;
     overflow: hidden;
-    background: var(--control-background);
+    background: var(--screen-control-background);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -61,7 +70,7 @@ export default css`
     box-sizing: border-box;
     border-radius: 4px;
     overflow: hidden;
-    background: var(--control-background);
+    background: var(--screen-control-background);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -225,7 +234,7 @@ export default css`
   .ha-bambulab-ssc-progress-bar {
     width: 100%;
     height: 4px;
-    background: rgba(255, 255, 255, 0.1);
+    background: var(--control-disabled-background);
     border-radius: 2px;
     margin-bottom: 4px;
   }
@@ -298,7 +307,7 @@ export default css`
     max-height: none;
     min-height: 48px;
     padding: 4px;
-    background: var(--control-background);
+    background: var(--screen-control-background);
     border: none;
     border-radius: 4px;
     color: var(--text-primary);
@@ -317,14 +326,14 @@ export default css`
   }
 
   .ha-bambulab-ssc-control-button:disabled {
-    background: rgba(255, 255, 255, 0.1);
+    background: var(--control-disabled-background);
     cursor: not-allowed;
     opacity: 0.5;
     pointer-events: none;
   }
 
   .ha-bambulab-ssc-control-button:hover {
-    background: rgba(255, 255, 255, 0.2);
+    background: var(--control-hover-background);
   }
 
   .ha-bambulab-ssc-control-button.warning {
@@ -346,7 +355,7 @@ export default css`
     margin-top: 0;
     justify-content: flex-start;
     align-items: stretch;
-    background: var(--control-background);
+    background: var(--screen-control-background);
     border-radius: 4px;
     color: var(--text-primary);
     padding: 8px;
@@ -362,7 +371,7 @@ export default css`
     flex-direction: column;
     justify-content: center;
     gap: 5px;
-    border-bottom: 1px solid var(--divider-color);
+    border-bottom: 1px solid var(--screen-divider-color);
   }
 
   /* Five sensors instead of four */
@@ -647,7 +656,7 @@ export default css`
   .power-button {
     top: 4px;
     left: 4px;
-    background: var(--control-background);
+    background: var(--screen-control-background);
     border: none;
     border-radius: 4px;
     color: var(--text-primary);
@@ -666,7 +675,7 @@ export default css`
   }
 
   .power-button.off {
-    background: var(--control-background) !important;
+    background: var(--screen-control-background) !important;
   }
 
   .power-button.off .power-icon {
@@ -678,7 +687,7 @@ export default css`
   }
 
   .power-button:hover {
-    background: rgba(255, 255, 255, 0.2);
+    background: var(--control-hover-background);
   }
 
   .power-button ha-icon {
@@ -690,7 +699,7 @@ export default css`
     flex-direction: column;
     gap: 8px;
     padding: 8px;
-    background: var(--control-background);
+    background: var(--screen-control-background);
     border-radius: 4px;
     width: 56px;
     height: fit-content;
@@ -704,7 +713,7 @@ export default css`
   }
 
   .bed-move-control-button {
-    background: var(--control-background);
+    background: var(--screen-control-background);
     border: none;
     border-radius: 4px;
     color: var(--text-primary);
@@ -717,11 +726,11 @@ export default css`
   }
 
   .bed-move-control-button:hover {
-    background: rgba(255, 255, 255, 0.2);
+    background: var(--control-hover-background);
   }
 
   .bed-move-control-button:active {
-    background: rgba(255, 255, 255, 0.3);
+    background: var(--control-active-background);
     transform: scale(0.95);
   }
 
@@ -730,7 +739,7 @@ export default css`
   }
 
   .bed-move-control-button:disabled {
-    background: rgba(255, 255, 255, 0.1);
+    background: var(--control-disabled-background);
     cursor: not-allowed;
     opacity: 0.5;
     pointer-events: none;

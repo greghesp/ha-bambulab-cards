@@ -282,6 +282,10 @@ for (const theme of ["light", "dark"] as const) {
       const screen = card?.shadowRoot?.querySelector("a1-screen-card") as any;
       const shadow = screen?.shadowRoot;
       const controls = Array.from(shadow?.querySelectorAll(".ha-bambulab-ssc-control-button") ?? []) as HTMLElement[];
+      const screenElement = shadow?.querySelector(".ha-bambulab-ssc") as HTMLElement | null;
+      const sensorValue = shadow?.querySelector(".sensor-value") as HTMLElement | null;
+      const sensorTarget = shadow?.querySelector(".sensor-target-value") as HTMLElement | null;
+      const controlIcon = shadow?.querySelector(".ha-bambulab-ssc-control-button ha-icon") as HTMLElement | null;
       const controlIcons = Array.from(shadow?.querySelectorAll(".ha-bambulab-ssc-control-button ha-icon") ?? [])
         .filter((icon: any) => Boolean(icon.shadowRoot?.querySelector("svg"))).length;
       const sensorIcons = Array.from(shadow?.querySelectorAll(".ha-bambulab-ssc-sensors ha-icon") ?? [])
@@ -308,6 +312,10 @@ for (const theme of ["light", "dark"] as const) {
         }),
         sensors: shadow?.querySelectorAll(".sensor").length ?? 0,
         ams: shadow?.querySelectorAll(".ams").length ?? 0,
+        backgroundColor: screenElement ? getComputedStyle(screenElement).backgroundColor : "",
+        textColor: sensorValue ? getComputedStyle(sensorValue).color : "",
+        sensorTargetColor: sensorTarget ? getComputedStyle(sensorTarget).color : "",
+        controlIconColor: controlIcon ? getComputedStyle(controlIcon).color : "",
         swatches,
       };
     });
@@ -320,6 +328,10 @@ for (const theme of ["light", "dark"] as const) {
       controlsVisible: true,
       sensors: 4,
       ams: 1,
+      backgroundColor: theme === "light" ? "rgb(255, 255, 255)" : "rgb(28, 28, 28)",
+      textColor: theme === "light" ? "rgb(33, 33, 33)" : "rgb(225, 225, 225)",
+      sensorTargetColor: theme === "light" ? "rgb(114, 114, 114)" : "rgb(155, 155, 155)",
+      controlIconColor: theme === "light" ? "rgb(33, 33, 33)" : "rgb(225, 225, 225)",
       swatches: [
         { fill: "#F0F0F0", emptyMark: false },
         { fill: "#1976D2", emptyMark: false },
