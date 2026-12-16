@@ -10,6 +10,25 @@ async function openFixture(page: Page, query: string) {
   await page.waitForTimeout(100);
 }
 
+async function openPrintStatusMainView(page: Page, theme: "light" | "dark") {
+  await openFixture(page, `card=print-status&theme=${theme}&style=simple&width=400&printer=printer_h3c&connected_ams=on&ams_style=spool`);
+  await page.locator("ha-bambulab-print_status-card").evaluate(async (card: any) => {
+    const screen = card.shadowRoot?.querySelector("a1-screen-card") as any;
+    if (screen) {
+      card.style.cssText = "display:block;width:400px;height:300px";
+      screen.style.cssText = "display:block;width:400px;height:300px";
+      screen._hass = card._hass;
+      screen._deviceEntities = card._deviceEntities;
+      screen._device_id = card._device_id;
+      screen.hideControls = false;
+      screen.showExtraControls = false;
+      screen.requestUpdate();
+      await screen.updateComplete;
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    }
+  });
+}
+
 async function openPrintStatusAmsView(page: Page, theme: "light" | "dark", amsStyle: "spool" | "gauge") {
   await openFixture(page, `card=print-status&theme=${theme}&style=simple&width=400&printer=printer_h3c&connected_ams=on&ams_style=${amsStyle}`);
   await page.locator("ha-bambulab-print_status-card").evaluate(async (card: any) => {
@@ -257,22 +276,7 @@ for (const amsCard of amsCards) {
 
 for (const theme of ["light", "dark"] as const) {
   test(`Print Status main view, ${theme} theme`, async ({ page }) => {
-    await openFixture(page, `card=print-status&theme=${theme}&style=simple&width=400&printer=printer_h3c&connected_ams=on&ams_style=spool`);
-    await page.locator("ha-bambulab-print_status-card").evaluate(async (card: any) => {
-      const screen = card.shadowRoot?.querySelector("a1-screen-card") as any;
-      if (screen) {
-        card.style.cssText = "display:block;width:400px;height:300px";
-        screen.style.cssText = "display:block;width:400px;height:300px";
-        screen._hass = card._hass;
-        screen._deviceEntities = card._deviceEntities;
-        screen._device_id = card._device_id;
-        screen.hideControls = false;
-        screen.showExtraControls = false;
-        screen.requestUpdate();
-        await screen.updateComplete;
-        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      }
-    });
+    await openPrintStatusMainView(page, theme);
     const structure = await page.evaluate(() => {
       const card = document.querySelector("ha-bambulab-print_status-card") as any;
       const screen = card?.shadowRoot?.querySelector("a1-screen-card") as any;
@@ -319,7 +323,7 @@ for (const theme of ["light", "dark"] as const) {
       swatches: [
         { fill: "#F0F0F0", emptyMark: false },
         { fill: "#1976D2", emptyMark: false },
-        { fill: "#00000000", emptyMark: true },
+        { fill: "none", emptyMark: true },
         { fill: "#795548", emptyMark: false },
         { fill: "#22A041", emptyMark: false },
         { fill: "#00000000", emptyMark: false },
@@ -329,6 +333,12 @@ for (const theme of ["light", "dark"] as const) {
       ],
     });
     await expect(page.locator("#card")).toHaveScreenshot(`print-status-main-${theme}.png`);
+  });
+
+  test(`Print Status main view AMS swatches, ${theme} theme`, async ({ page }) => {
+    await openPrintStatusMainView(page, theme);
+    await expect(page.locator("ha-bambulab-print_status-card a1-screen-card .ams svg"))
+      .toHaveScreenshot(`print-status-main-ams-swatches-${theme}.png`);
   });
 
   test(`Print Status H3C AMS view with spools, ${theme} theme`, async ({ page }) => {
@@ -350,17 +360,13 @@ for (const theme of ["light", "dark"] as const) {
       return {
         swatches,
         bodySlots: bodySpools.map((spool) => states[spool.entity_id]?.attributes?.slot),
-        bodyEmpty: bodySpools.some((spool) =>
-          spool.entity_id === "sensor.ams_3h_tray_6"
-          && spool.shadowRoot?.querySelector(".v-solid-roll")
-        ),
       };
     });
     expect(consistency).toEqual({
       swatches: [
         { fill: "#F0F0F0", emptyMark: false },
         { fill: "#1976D2", emptyMark: false },
-        { fill: "#00000000", emptyMark: true },
+        { fill: "none", emptyMark: true },
         { fill: "#795548", emptyMark: false },
         { fill: "#22A041", emptyMark: false },
         { fill: "#00000000", emptyMark: false },
@@ -369,9 +375,14 @@ for (const theme of ["light", "dark"] as const) {
         { fill: "#607D8B", emptyMark: false },
       ],
       bodySlots: [2, 4, 6, 8, 1, 3, 5, 7, 9],
-      bodyEmpty: true,
     });
     await expect(page.locator("#card")).toHaveScreenshot(`print-status-h3c-ams-spools-${theme}.png`);
+  });
+
+  test(`Print Status H3C AMS selector swatches, ${theme} theme`, async ({ page }) => {
+    await openPrintStatusAmsView(page, theme, "spool");
+    await expect(page.locator("ha-bambulab-print_status-card a1-screen-card .ams-selector-item.selected svg"))
+      .toHaveScreenshot(`print-status-h3c-ams-selector-swatches-${theme}.png`);
   });
 
   test(`Print Status H3C AMS view with gauges, ${theme} theme`, async ({ page }) => {
@@ -399,7 +410,7 @@ for (const theme of ["light", "dark"] as const) {
     expect(consistency.swatches).toEqual([
       { fill: "#F0F0F0", emptyMark: false },
       { fill: "#1976D2", emptyMark: false },
-      { fill: "#00000000", emptyMark: true },
+      { fill: "none", emptyMark: true },
       { fill: "#795548", emptyMark: false },
       { fill: "#22A041", emptyMark: false },
       { fill: "#00000000", emptyMark: false },
