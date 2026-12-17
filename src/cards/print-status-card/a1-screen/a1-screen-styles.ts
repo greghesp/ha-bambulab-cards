@@ -820,9 +820,17 @@ export default css`
       drop-shadow(0 0 0.5px #000);
   }
 
-  /* Over the video the background is dark in every theme, so the icons can't use the theme's text color */
+  /* The video is dark in every theme, so the icons can't use the theme's text color.
+     The outline keeps them visible where the video doesn't fill the preview. */
   .ha-bambulab-ssc-preview.video-feed button {
     color: #ffffff;
+  }
+
+  .ha-bambulab-ssc-preview.video-feed button ha-icon {
+    filter:
+      drop-shadow(1px 1px 0 #000)
+      drop-shadow(-1px -1px 0 #000)
+      drop-shadow(0 0 1px #000);
   }
 
   .fullscreen {
