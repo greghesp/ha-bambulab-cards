@@ -29,6 +29,35 @@ async function openPrintStatusMainView(page: Page, theme: "light" | "dark") {
   });
 }
 
+async function openPrintStatusVideo(page: Page, theme: "light" | "dark") {
+  await openPrintStatusMainView(page, theme);
+  await page.locator("ha-bambulab-print_status-card").evaluate(async (card: any) => {
+    // Stand-in for Home Assistant's camera player: a dark 16:9 picture
+    customElements.define("ha-camera-stream", class extends HTMLElement {
+      connectedCallback() {
+        const canvas = document.createElement("canvas");
+        canvas.width = 1280;
+        canvas.height = 720;
+        const context = canvas.getContext("2d")!;
+        context.fillStyle = "#1a1a1a";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        const root = this.attachShadow({ mode: "open" });
+        root.innerHTML = `<style>:host{display:block}img{display:block;width:100%}</style><img src="${canvas.toDataURL()}">`;
+      }
+    });
+    const screen = card.shadowRoot?.querySelector("a1-screen-card") as any;
+    const entity_id = "camera.fixture";
+    screen._hass = {
+      ...screen._hass,
+      states: { ...screen._hass.states, [entity_id]: { entity_id, state: "idle", attributes: {} } },
+    };
+    screen._deviceEntities = { ...screen._deviceEntities, camera: { entity_id } };
+    screen.requestUpdate();
+    await screen.updateComplete;
+  });
+  await page.locator("a1-screen-card .video-toggle-button").click();
+}
+
 async function openPrintStatusAmsView(page: Page, theme: "light" | "dark", amsStyle: "spool" | "gauge") {
   await openFixture(page, `card=print-status&theme=${theme}&style=simple&width=400&printer=printer_h3c&connected_ams=on&ams_style=${amsStyle}`);
   await page.locator("ha-bambulab-print_status-card").evaluate(async (card: any) => {
@@ -374,6 +403,28 @@ for (const theme of ["light", "dark"] as const) {
       ],
     });
     await expect(page.locator("#card")).toHaveScreenshot(`print-status-main-${theme}.png`);
+  });
+
+  test(`Print Status video controls stay visible, ${theme} theme`, async ({ page }) => {
+    await openPrintStatusVideo(page, theme);
+    const expectWhiteIcon = (button: string) =>
+      expect(page.locator(`a1-screen-card ${button} ha-icon`)).toHaveCSS("color", "rgb(255, 255, 255)");
+
+    // The buttons sit on the video, so they must not follow the theme's text color
+    await expectWhiteIcon(".video-toggle-button");
+    await expectWhiteIcon(".video-maximize-btn");
+
+    await page.locator("a1-screen-card .video-maximize-btn").click();
+    await expectWhiteIcon(".video-minimize-btn");
+    await expectWhiteIcon(".video-maximizefull-btn");
+
+    await page.locator("a1-screen-card .video-maximizefull-btn").click();
+    await expect(page.locator("a1-screen-card .fullscreen")).toBeVisible();
+    await expectWhiteIcon(".video-minimize-btn");
+    await expectWhiteIcon(".video-maximizefull-btn");
+
+    await page.locator("a1-screen-card .video-minimize-btn").click();
+    await expect(page.locator("a1-screen-card .video-maximize-btn")).toBeVisible();
   });
 
   test(`Print Status main view AMS swatches, ${theme} theme`, async ({ page }) => {

@@ -812,13 +812,17 @@ export default css`
   .video-minimize-btn ha-icon,
   .video-maximizefull-btn ha-icon {
     --mdc-icon-size: 28px;
-    color: var(--text-primary);
     background: none;
     filter:
       drop-shadow(0 0 0.5px #000)
       drop-shadow(0 0 0.5px #000)
       drop-shadow(0 0 0.5px #000)
       drop-shadow(0 0 0.5px #000);
+  }
+
+  /* Over the video the background is dark in every theme, so the icons can't use the theme's text color */
+  .ha-bambulab-ssc-preview.video-feed button {
+    color: #ffffff;
   }
 
   .fullscreen {
