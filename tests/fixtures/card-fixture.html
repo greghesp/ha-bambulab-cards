@@ -267,12 +267,15 @@
         addEntity(`${prefix}_total_layers`, deviceId, "total_layers", "420", {});
         addEntity(`${prefix}_speed_profile`, deviceId, "speed_profile", "100", { modifier: 100 });
         addEntity(`${prefix}_printing_speed`, deviceId, "printing_speed", "100", { modifier: 100 });
-        addEntity(`${prefix}_cooling_fan`, deviceId, "cooling_fan", "on", {});
-        addEntity(`${prefix}_cooling_fan_speed`, deviceId, "cooling_fan_speed", "100", { unit_of_measurement: "%" });
-        addEntity(`${prefix}_chamber_fan`, deviceId, "chamber_fan", "on", {});
-        addEntity(`${prefix}_chamber_fan_speed`, deviceId, "chamber_fan_speed", "45", { unit_of_measurement: "%" });
-        addEntity(`${prefix}_aux_fan`, deviceId, "aux_fan", "on", {});
-        addEntity(`${prefix}_aux_fan_speed`, deviceId, "aux_fan_speed", "20", { unit_of_measurement: "%" });
+        addEntity(`${prefix}_part_fan`, deviceId, "part_fan", "on", {});
+        addEntity(`${prefix}_part_fan_speed`, deviceId, "part_fan_speed", "100", { unit_of_measurement: "%" });
+        addEntity(`${prefix}_exhaust_fan`, deviceId, "exhaust_fan", "on", {});
+        addEntity(`${prefix}_exhaust_fan_speed`, deviceId, "exhaust_fan_speed", "45", { unit_of_measurement: "%" });
+        addEntity(`${prefix}_right_aux_fan`, deviceId, "right_aux_fan", "on", {});
+        addEntity(`${prefix}_right_aux_fan_speed`, deviceId, "right_aux_fan_speed", "20", { unit_of_measurement: "%" });
+        if (printer === "h3c" && params.get("h3c_aux_fan") === "unavailable") {
+          addEntity(`${prefix}_right_aux_fan_speed`, deviceId, "right_aux_fan_speed", "unavailable", { unit_of_measurement: "%" });
+        }
         addEntity(`switch.panda_${printer}_pause`, deviceId, "pause", "off", {});
         addEntity(`switch.panda_${printer}_resume`, deviceId, "resume", "off", {});
         addEntity(`switch.panda_${printer}_stop`, deviceId, "stop", "off", {});

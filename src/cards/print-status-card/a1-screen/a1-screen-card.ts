@@ -1053,8 +1053,7 @@ export class A1ScreenCard extends LitElement {
 
   #renderMainSensorColumn() {
     // A1/A2 printers have no aux fan, so that slot shows the part cooling fan instead.
-    const hasAuxFan = this._deviceEntities["aux_fan_speed"]
-      && !helpers.isEntityUnavailable(this._hass, this._deviceEntities["aux_fan_speed"]);
+    const hasAuxFan = !!this._deviceEntities["aux_fan_speed"];
     return html`
       <div class="ha-bambulab-ssc-sensors">
         <div class="sensor" @click="${() => this.#clickEntity("target_nozzle_temperature", false, "nozzle_temp")}">
@@ -1083,7 +1082,11 @@ export class A1ScreenCard extends LitElement {
               <ha-icon icon="mdi:fan"></ha-icon>
               <ha-icon icon="mdi:chevron-right"></ha-icon>
             </div>
-            <span class="sensor-value">${this.#state("aux_fan_speed")}%</span>
+            <span class="sensor-value">
+              ${this.#state("aux_fan_speed") === "unavailable"
+                ? html`<ha-icon icon="mdi:alert-outline"></ha-icon>`
+                : `${this.#state("aux_fan_speed")}%`}
+            </span>
           </div>
         ` : this.#renderCoolingFanSensor()}
         <div class="ams" @click="${this.#showAmsPage}">
