@@ -32,20 +32,20 @@ async function openPrintStatusMainView(page: Page, theme: "light" | "dark") {
 // The shared 2% limit is more pixels than a whole video button covers, so a moved button would pass
 const VIDEO_SCREENSHOT = { maxDiffPixels: 60 };
 
-async function openPrintStatusVideo(page: Page, theme: "light" | "dark", pictureWidth = "100%") {
+async function openPrintStatusVideo(page: Page, theme: "light" | "dark", pictureWidth = 1280) {
   await openPrintStatusMainView(page, theme);
   await page.locator("ha-bambulab-print_status-card").evaluate(async (card: any, pictureWidth) => {
-    // Stand-in for Home Assistant's camera player: a dark 16:9 picture
+    // Stand-in for Home Assistant's camera player: a dark picture, 16:9 unless told otherwise
     customElements.define("ha-camera-stream", class extends HTMLElement {
       connectedCallback() {
         const canvas = document.createElement("canvas");
-        canvas.width = 1280;
+        canvas.width = pictureWidth;
         canvas.height = 720;
         const context = canvas.getContext("2d")!;
         context.fillStyle = "#37474f";
         context.fillRect(0, 0, canvas.width, canvas.height);
         const root = this.attachShadow({ mode: "open" });
-        root.innerHTML = `<style>:host{display:block}img{display:block;width:${pictureWidth}}</style><img src="${canvas.toDataURL()}">`;
+        root.innerHTML = `<style>:host{display:block}img{display:block;width:100%}</style><img src="${canvas.toDataURL()}">`;
       }
     });
     const screen = card.shadowRoot?.querySelector("a1-screen-card") as any;
@@ -61,6 +61,12 @@ async function openPrintStatusVideo(page: Page, theme: "light" | "dark", picture
     screen.shadowRoot.querySelector("ha-card").style.display = "block";
   }, pictureWidth);
   await clickVideoButton(page, ".video-toggle-button");
+  // Home Assistant's regular updates let the card pick up the picture's shape
+  await page.locator("a1-screen-card").evaluate(async (screen: any) => {
+    await screen.shadowRoot.querySelector("ha-camera-stream").shadowRoot.querySelector("img").decode();
+    screen.requestUpdate();
+    await screen.updateComplete;
+  });
 }
 
 async function clickVideoButton(page: Page, button: string) {
@@ -442,7 +448,7 @@ for (const theme of ["light", "dark"] as const) {
   });
 
   test(`Print Status video narrower than the preview, ${theme} theme`, async ({ page }) => {
-    await openPrintStatusVideo(page, theme, "60%");
+    await openPrintStatusVideo(page, theme, 960);
     await expect(page.locator("#card")).toHaveScreenshot(`print-status-video-narrow-${theme}.png`, VIDEO_SCREENSHOT);
   });
 
