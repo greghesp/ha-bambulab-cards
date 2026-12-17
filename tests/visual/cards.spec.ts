@@ -29,9 +29,12 @@ async function openPrintStatusMainView(page: Page, theme: "light" | "dark") {
   });
 }
 
-async function openPrintStatusVideo(page: Page, theme: "light" | "dark") {
+// The shared 2% limit is more pixels than a whole video button covers, so a moved button would pass
+const VIDEO_SCREENSHOT = { maxDiffPixels: 60 };
+
+async function openPrintStatusVideo(page: Page, theme: "light" | "dark", pictureWidth = "100%") {
   await openPrintStatusMainView(page, theme);
-  await page.locator("ha-bambulab-print_status-card").evaluate(async (card: any) => {
+  await page.locator("ha-bambulab-print_status-card").evaluate(async (card: any, pictureWidth) => {
     // Stand-in for Home Assistant's camera player: a dark 16:9 picture
     customElements.define("ha-camera-stream", class extends HTMLElement {
       connectedCallback() {
@@ -39,10 +42,10 @@ async function openPrintStatusVideo(page: Page, theme: "light" | "dark") {
         canvas.width = 1280;
         canvas.height = 720;
         const context = canvas.getContext("2d")!;
-        context.fillStyle = "#1a1a1a";
+        context.fillStyle = "#37474f";
         context.fillRect(0, 0, canvas.width, canvas.height);
         const root = this.attachShadow({ mode: "open" });
-        root.innerHTML = `<style>:host{display:block}img{display:block;width:100%}</style><img src="${canvas.toDataURL()}">`;
+        root.innerHTML = `<style>:host{display:block}img{display:block;width:${pictureWidth}}</style><img src="${canvas.toDataURL()}">`;
       }
     });
     const screen = card.shadowRoot?.querySelector("a1-screen-card") as any;
@@ -56,8 +59,14 @@ async function openPrintStatusVideo(page: Page, theme: "light" | "dark") {
     await screen.updateComplete;
     // Home Assistant's ha-card is a block; left inline, the expanded video has no size to fill
     screen.shadowRoot.querySelector("ha-card").style.display = "block";
-  });
-  await page.locator("a1-screen-card .video-toggle-button").click();
+  }, pictureWidth);
+  await clickVideoButton(page, ".video-toggle-button");
+}
+
+async function clickVideoButton(page: Page, button: string) {
+  await page.locator(`a1-screen-card ${button}`).click();
+  // Keep hover styles out of the screenshots
+  await page.mouse.move(0, 0);
 }
 
 async function openPrintStatusAmsView(page: Page, theme: "light" | "dark", amsStyle: "spool" | "gauge") {
@@ -415,18 +424,26 @@ for (const theme of ["light", "dark"] as const) {
     // The buttons sit on the video, so they must not follow the theme's text color
     await expectWhiteIcon(".video-toggle-button");
     await expectWhiteIcon(".video-maximize-btn");
+    await expect(page.locator("#card")).toHaveScreenshot(`print-status-video-${theme}.png`, VIDEO_SCREENSHOT);
 
-    await page.locator("a1-screen-card .video-maximize-btn").click();
+    await clickVideoButton(page, ".video-maximize-btn");
     await expectWhiteIcon(".video-minimize-btn");
     await expectWhiteIcon(".video-maximizefull-btn");
+    await expect(page.locator("#card")).toHaveScreenshot(`print-status-video-expanded-${theme}.png`, VIDEO_SCREENSHOT);
 
-    await page.locator("a1-screen-card .video-maximizefull-btn").click();
+    await clickVideoButton(page, ".video-maximizefull-btn");
     await expect(page.locator("a1-screen-card .fullscreen")).toBeVisible();
     await expectWhiteIcon(".video-minimize-btn");
     await expectWhiteIcon(".video-maximizefull-btn");
+    await expect(page).toHaveScreenshot(`print-status-video-fullscreen-${theme}.png`, VIDEO_SCREENSHOT);
 
-    await page.locator("a1-screen-card .video-minimize-btn").click();
+    await clickVideoButton(page, ".video-minimize-btn");
     await expect(page.locator("a1-screen-card .video-maximize-btn")).toBeVisible();
+  });
+
+  test(`Print Status video narrower than the preview, ${theme} theme`, async ({ page }) => {
+    await openPrintStatusVideo(page, theme, "60%");
+    await expect(page.locator("#card")).toHaveScreenshot(`print-status-video-narrow-${theme}.png`, VIDEO_SCREENSHOT);
   });
 
   test(`Print Status main view AMS swatches, ${theme} theme`, async ({ page }) => {
