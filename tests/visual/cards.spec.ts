@@ -10,57 +10,19 @@ async function openFixture(page: Page, query: string) {
   await page.waitForTimeout(100);
 }
 
-async function openPrintStatusMainView(page: Page, theme: "light" | "dark") {
-  await openFixture(page, `card=print-status&theme=${theme}&style=simple&width=400&printer=printer_h3c&connected_ams=on&ams_style=spool`);
-  await page.locator("ha-bambulab-print_status-card").evaluate(async (card: any) => {
-    const screen = card.shadowRoot?.querySelector("a1-screen-card") as any;
-    if (screen) {
-      card.style.cssText = "display:block;width:400px;height:300px";
-      screen.style.cssText = "display:block;width:400px;height:300px";
-      screen._hass = card._hass;
-      screen._deviceEntities = card._deviceEntities;
-      screen._device_id = card._device_id;
-      screen.hideControls = false;
-      screen.showExtraControls = false;
-      screen.requestUpdate();
-      await screen.updateComplete;
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    }
-  });
+async function openPrintStatusMainView(page: Page, theme: "light" | "dark", options = "") {
+  await openFixture(page, `card=print-status&theme=${theme}&style=simple&width=400&printer=printer_h3c&connected_ams=on&ams_style=spool${options}`);
 }
 
 // The shared 2% limit is more pixels than a whole video button covers, so a moved button would pass
 const VIDEO_SCREENSHOT = { maxDiffPixels: 60 };
 
-async function openPrintStatusVideo(page: Page, theme: "light" | "dark", pictureWidth = "100%") {
-  await openPrintStatusMainView(page, theme);
-  await page.locator("ha-bambulab-print_status-card").evaluate(async (card: any, pictureWidth) => {
-    // Stand-in for Home Assistant's camera player: a dark 16:9 picture
-    customElements.define("ha-camera-stream", class extends HTMLElement {
-      connectedCallback() {
-        const canvas = document.createElement("canvas");
-        canvas.width = 1280;
-        canvas.height = 720;
-        const context = canvas.getContext("2d")!;
-        context.fillStyle = "#37474f";
-        context.fillRect(0, 0, canvas.width, canvas.height);
-        const root = this.attachShadow({ mode: "open" });
-        root.innerHTML = `<style>:host{display:block}img{display:block;width:${pictureWidth}}</style><img src="${canvas.toDataURL()}">`;
-      }
-    });
-    const screen = card.shadowRoot?.querySelector("a1-screen-card") as any;
-    const entity_id = "camera.fixture";
-    screen._hass = {
-      ...screen._hass,
-      states: { ...screen._hass.states, [entity_id]: { entity_id, state: "idle", attributes: {} } },
-    };
-    screen._deviceEntities = { ...screen._deviceEntities, camera: { entity_id } };
-    screen.requestUpdate();
-    await screen.updateComplete;
-    // Home Assistant's ha-card is a block; left inline, the expanded video has no size to fill
-    screen.shadowRoot.querySelector("ha-card").style.display = "block";
-  }, pictureWidth);
+async function openPrintStatusVideo(page: Page, theme: "light" | "dark", picture = "1280x720") {
+  await openPrintStatusMainView(page, theme, `&camera=${picture}`);
   await clickVideoButton(page, ".video-toggle-button");
+  // The card picks up the picture's shape on the first update after it has loaded
+  await expect(page.locator("a1-screen-card ha-camera-stream video")).not.toHaveJSProperty("videoWidth", 0);
+  await page.evaluate(() => (window as any).updateHass());
 }
 
 async function clickVideoButton(page: Page, button: string) {
@@ -71,41 +33,8 @@ async function clickVideoButton(page: Page, button: string) {
 
 async function openPrintStatusAmsView(page: Page, theme: "light" | "dark", amsStyle: "spool" | "gauge") {
   await openFixture(page, `card=print-status&theme=${theme}&style=simple&width=400&printer=printer_h3c&connected_ams=on&ams_style=${amsStyle}`);
-  await page.locator("ha-bambulab-print_status-card").evaluate(async (card: any) => {
-    const screen = card.shadowRoot?.querySelector("a1-screen-card") as any;
-    if (screen) {
-      card.style.cssText = "display:block;width:400px;height:300px";
-      screen.style.cssText = "display:block;width:400px;height:300px";
-      screen._hass = card._hass;
-      screen._deviceEntities = card._deviceEntities;
-      screen._device_id = card._device_id;
-      screen.hideControls = false;
-      screen.showExtraControls = false;
-      screen.requestUpdate();
-      await screen.updateComplete;
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    }
-  });
   await page.locator("ha-bambulab-print_status-card a1-screen-card .ams").first().click();
   await page.waitForTimeout(300);
-  if (amsStyle === "gauge") {
-    await page.locator("ha-bambulab-print_status-card").evaluate((card: any) => {
-      const screen = card.shadowRoot?.querySelector("a1-screen-card") as any;
-      const shadow = screen?.shadowRoot;
-      const container = shadow?.querySelector(".ams3h3p-container.gauge") as HTMLElement | null;
-      const graphic = shadow?.querySelector("bambu-lab-ams3h-graphic") as HTMLElement | null;
-      if (container) {
-        container.style.width = "400px";
-        container.style.height = "220px";
-        container.style.minHeight = "220px";
-      }
-      if (graphic) {
-        graphic.style.width = "400px";
-        graphic.style.height = "220px";
-      }
-    });
-    await page.waitForTimeout(300);
-  }
 }
 
 test("AMS Graphic card, light theme", async ({ page }) => {
@@ -442,7 +371,7 @@ for (const theme of ["light", "dark"] as const) {
   });
 
   test(`Print Status video narrower than the preview, ${theme} theme`, async ({ page }) => {
-    await openPrintStatusVideo(page, theme, "60%");
+    await openPrintStatusVideo(page, theme, "960x720");
     await expect(page.locator("#card")).toHaveScreenshot(`print-status-video-narrow-${theme}.png`, VIDEO_SCREENSHOT);
   });
 
