@@ -54,6 +54,8 @@ async function openPrintStatusVideo(page: Page, theme: "light" | "dark") {
     screen._deviceEntities = { ...screen._deviceEntities, camera: { entity_id } };
     screen.requestUpdate();
     await screen.updateComplete;
+    // Home Assistant's ha-card is a block; left inline, the expanded video has no size to fill
+    screen.shadowRoot.querySelector("ha-card").style.display = "block";
   });
   await page.locator("a1-screen-card .video-toggle-button").click();
 }
