@@ -889,7 +889,7 @@ export class A1ScreenCard extends LitElement {
     return html`
       <div class="ha-bambulab-ssc-left-column${this.videoMaximized ? ' video-maximized' : ''}${this.videoFullyMaximized ? ' fullscreen' : ''}">
         <div class="ha-bambulab-ssc-preview-and-status">
-          <div class="ha-bambulab-ssc-preview">
+          <div class="ha-bambulab-ssc-preview${this.showVideoFeed ? ' video-feed' : ''}">
             ${this.videoMaximized ? nothing : html`
             <button class="video-toggle-button" @click="${this.#toggleVideoFeed}" title="${this.showVideoFeed ? 'Return to cover image' : 'Show video feed'}">
               <ha-icon icon="${this.showVideoFeed ? 'mdi:camera' : 'mdi:video'}"></ha-icon>
