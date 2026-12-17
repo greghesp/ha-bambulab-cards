@@ -10,68 +10,12 @@ const PICTURES: Record<string, Size> = {
   portrait: { width: 720, height: 1280 },
 };
 
-/** Shows the Print Status card's video with a stand-in that has the layout of Home Assistant's camera player. */
 async function openVideo(page: Page, feed: Feed, picture: Size, cardWidth: number) {
-  await page.goto(`/?card=print-status&theme=light&style=simple&width=${cardWidth}&printer=printer_h3c`);
+  await page.goto(`/?card=print-status&theme=light&style=simple&width=${cardWidth}&printer=printer_h3c&camera=${picture.width}x${picture.height}&feed=${feed}`);
   await expect(page.locator("html")).toHaveAttribute("data-ready", "true");
-  await page.locator("ha-bambulab-print_status-card").evaluate(async (card: any, { feed, picture, cardWidth }) => {
-    const canvas = document.createElement("canvas");
-    canvas.width = picture.width;
-    canvas.height = picture.height;
-    const context = canvas.getContext("2d")!;
-    const paint = () => {
-      context.fillStyle = "#37474f";
-      context.fillRect(0, 0, canvas.width, canvas.height);
-    };
-    paint();
-
-    // Styles and markup follow ha-camera-stream and ha-web-rtc-player
-    customElements.define("ha-web-rtc-player", class extends HTMLElement {
-      connectedCallback() {
-        const root = this.attachShadow({ mode: "open" });
-        root.innerHTML = `<style>
-          :host, video { display: block; }
-          :host { position: relative; }
-          video { width: 100%; max-height: var(--video-max-height, calc(100vh - 97px)); }
-        </style><video autoplay playsinline style="height: 100%"></video>`;
-        const video = root.querySelector("video")!;
-        video.muted = true;
-        video.srcObject = canvas.captureStream();
-        setInterval(paint, 50);
-      }
-    });
-    customElements.define("ha-camera-stream", class extends HTMLElement {
-      connectedCallback() {
-        this.attachShadow({ mode: "open" }).innerHTML = `<style>
-          :host, img { display: block; }
-          img { width: 100%; }
-          ha-web-rtc-player { width: 100%; height: 100%; }
-        </style>${feed === "webrtc" ? "<ha-web-rtc-player></ha-web-rtc-player>" : `<img src="${canvas.toDataURL()}">`}`;
-      }
-    });
-
-    const screen = card.shadowRoot.querySelector("a1-screen-card");
-    const size = `display:block;width:${cardWidth}px;height:300px`;
-    card.style.cssText = size;
-    screen.style.cssText = size;
-    const entity_id = feed === "image" ? "image.fixture" : "camera.fixture";
-    const entity_picture = `${canvas.toDataURL()}#`;
-    screen._hass = {
-      ...card._hass,
-      states: { ...card._hass.states, [entity_id]: { entity_id, state: "idle", attributes: { entity_picture } } },
-    };
-    screen._device_id = card._device_id;
-    screen._deviceEntities = { ...card._deviceEntities, [feed === "image" ? "p1p_camera" : "camera"]: { entity_id } };
-    screen.hideControls = false;
-    screen.showExtraControls = false;
-    screen.showVideoFeed = true;
-    screen.requestUpdate();
-    await screen.updateComplete;
-    // Home Assistant's ha-card is a block
-    screen.shadowRoot.querySelector("ha-card").style.display = "block";
-    // Home Assistant updates the card every few seconds, which lets it pick up the picture's size
-    setInterval(() => screen.requestUpdate(), 100);
-  }, { feed, picture, cardWidth });
+  await page.locator("a1-screen-card .video-toggle-button").click();
+  // Home Assistant updates the card every few seconds, which lets it pick up the picture's size
+  await page.evaluate(() => { setInterval((window as any).updateHass, 100); });
 }
 
 /** Where the picture itself is, which can be less than its element, and where the buttons on it are. */
