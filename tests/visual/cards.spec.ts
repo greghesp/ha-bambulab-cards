@@ -99,6 +99,27 @@ test("Print Status H3C card in a narrow column", async ({ page }) => {
   await expect(page.locator("#card")).toHaveScreenshot("print-status-h3c-narrow.png");
 });
 
+test("Print Status H3C keeps unavailable auxiliary fan in its slot", async ({ page }) => {
+  await openFixture(page, "card=print-status&theme=dark&style=simple&width=400&printer=printer_h3c&h3c_aux_fan=unavailable");
+  const fanSensor = await page.locator("ha-bambulab-print_status-card").evaluate((card: any) => {
+    const screen = card.shadowRoot?.querySelector("a1-screen-card");
+    const sensors = [...(screen?.shadowRoot?.querySelectorAll(".ha-bambulab-ssc-sensors .sensor") ?? [])];
+    const sensor = sensors.find((candidate) =>
+      [...candidate.querySelectorAll("ha-icon")].some((icon) =>
+        icon.getAttribute("icon") === "mdi:chevron-right"
+      )
+    );
+    return {
+      icons: [...(sensor?.querySelectorAll("ha-icon") ?? [])].map((icon) => icon.getAttribute("icon")),
+      alert: Boolean(sensor?.querySelector('ha-icon[icon="mdi:alert-outline"]')),
+    };
+  });
+  expect(fanSensor).toEqual({
+    icons: ["mdi:fan", "mdi:chevron-right", "mdi:alert-outline"],
+    alert: true,
+  });
+});
+
 test("Print Status P3C card in a narrow column", async ({ page }) => {
   await openFixture(page, "card=print-status&theme=light&width=400&printer=printer_p3c&connected_ams=on");
   await expect(page.locator("#card")).toHaveScreenshot("print-status-p3c-narrow.png");
@@ -282,6 +303,8 @@ for (const theme of ["light", "dark"] as const) {
       const screen = card?.shadowRoot?.querySelector("a1-screen-card") as any;
       const shadow = screen?.shadowRoot;
       const controls = Array.from(shadow?.querySelectorAll(".ha-bambulab-ssc-control-button") ?? []) as HTMLElement[];
+      const auxFan = [...(shadow?.querySelectorAll(".ha-bambulab-ssc-sensors .sensor") ?? [])]
+        .find((sensor) => sensor.textContent?.trim() === "20%") as HTMLElement | undefined;
       const screenElement = shadow?.querySelector(".ha-bambulab-ssc") as HTMLElement | null;
       const sensorValue = shadow?.querySelector(".sensor-value") as HTMLElement | null;
       const sensorTarget = shadow?.querySelector(".sensor-target-value") as HTMLElement | null;
@@ -313,6 +336,8 @@ for (const theme of ["light", "dark"] as const) {
         }),
         sensors: shadow?.querySelectorAll(".sensor").length ?? 0,
         ams: shadow?.querySelectorAll(".ams").length ?? 0,
+        auxFanIcons: [...(auxFan?.querySelectorAll("ha-icon") ?? [])]
+          .map((icon) => icon.getAttribute("icon")),
         backgroundColor: screenElement ? getComputedStyle(screenElement).backgroundColor : "",
         textColor: sensorValue ? getComputedStyle(sensorValue).color : "",
         sensorTargetColor: sensorTarget ? getComputedStyle(sensorTarget).color : "",
@@ -330,6 +355,7 @@ for (const theme of ["light", "dark"] as const) {
       controlsVisible: true,
       sensors: 4,
       ams: 1,
+      auxFanIcons: ["mdi:fan", "mdi:chevron-right"],
       backgroundColor: theme === "light" ? "rgb(255, 255, 255)" : "rgb(28, 28, 28)",
       textColor: theme === "light" ? "rgb(33, 33, 33)" : "rgb(225, 225, 225)",
       sensorTargetColor: theme === "light" ? "rgb(114, 114, 114)" : "rgb(155, 155, 155)",

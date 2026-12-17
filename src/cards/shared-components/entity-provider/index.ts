@@ -62,6 +62,14 @@ const ENTITIES: string[] = [
 // Models whose fans the integration names as the printer does. The cards show them as the fans
 // they know.
 const FAN_ALIASES: { [model: string]: { [entity: string]: string } } = {
+  H3C: {
+    part_fan: "cooling_fan",
+    part_fan_speed: "cooling_fan_speed",
+    right_aux_fan: "aux_fan",
+    right_aux_fan_speed: "aux_fan_speed",
+    exhaust_fan: "chamber_fan",
+    exhaust_fan_speed: "chamber_fan_speed",
+  },
   P3C: {
     part_fan: "cooling_fan",
     part_fan_speed: "cooling_fan_speed",
