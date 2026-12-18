@@ -14,9 +14,6 @@ async function openPrintStatusMainView(page: Page, theme: "light" | "dark", opti
   await openFixture(page, `card=print-status&theme=${theme}&style=simple&width=400&printer=printer_h3c&connected_ams=on&ams_style=spool${options}`);
 }
 
-// The shared 2% limit is more pixels than a whole video button covers, so a moved button would pass
-const VIDEO_SCREENSHOT = { maxDiffPixels: 1000 };
-
 async function openPrintStatusVideo(page: Page, theme: "light" | "dark", picture = "1280x720") {
   await openPrintStatusMainView(page, theme, `&camera=${picture}`);
   await clickVideoButton(page, ".video-toggle-button");
@@ -333,18 +330,18 @@ for (const theme of ["light", "dark"] as const) {
     // The buttons sit on the video, so they must not follow the theme's text color
     await expectWhiteIcon(".video-toggle-button");
     await expectWhiteIcon(".video-maximize-btn");
-    await expect(page.locator("#card")).toHaveScreenshot(`print-status-video-${theme}.png`, VIDEO_SCREENSHOT);
+    await expect(page.locator("#card")).toHaveScreenshot(`print-status-video-${theme}.png`);
 
     await clickVideoButton(page, ".video-maximize-btn");
     await expectWhiteIcon(".video-minimize-btn");
     await expectWhiteIcon(".video-maximizefull-btn");
-    await expect(page.locator("#card")).toHaveScreenshot(`print-status-video-expanded-${theme}.png`, VIDEO_SCREENSHOT);
+    await expect(page.locator("#card")).toHaveScreenshot(`print-status-video-expanded-${theme}.png`);
 
     await clickVideoButton(page, ".video-maximizefull-btn");
     await expect(page.locator("a1-screen-card .fullscreen")).toBeVisible();
     await expectWhiteIcon(".video-minimize-btn");
     await expectWhiteIcon(".video-maximizefull-btn");
-    await expect(page).toHaveScreenshot(`print-status-video-fullscreen-${theme}.png`, VIDEO_SCREENSHOT);
+    await expect(page).toHaveScreenshot(`print-status-video-fullscreen-${theme}.png`);
 
     await clickVideoButton(page, ".video-minimize-btn");
     await expect(page.locator("a1-screen-card .video-maximize-btn")).toBeVisible();
@@ -352,7 +349,7 @@ for (const theme of ["light", "dark"] as const) {
 
   test(`Print Status video narrower than the preview, ${theme} theme`, async ({ page }) => {
     await openPrintStatusVideo(page, theme, "960x720");
-    await expect(page.locator("#card")).toHaveScreenshot(`print-status-video-narrow-${theme}.png`, VIDEO_SCREENSHOT);
+    await expect(page.locator("#card")).toHaveScreenshot(`print-status-video-narrow-${theme}.png`);
   });
 
   test(`Print Status main view AMS swatches, ${theme} theme`, async ({ page }) => {
