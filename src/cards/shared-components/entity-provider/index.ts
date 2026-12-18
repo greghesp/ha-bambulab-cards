@@ -46,6 +46,8 @@ const ENTITIES: string[] = [
   "printing_speed", // Select - note the unique id is inconsistent as '..._Speed'
   "remaining_time",
   "resume",
+  "left_aux_fan",
+  "left_aux_fan_speed",
   "right_aux_fan",
   "right_aux_fan_speed",
   "skipped_objects",
@@ -65,16 +67,12 @@ const FAN_ALIASES: { [model: string]: { [entity: string]: string } } = {
   H3C: {
     part_fan: "cooling_fan",
     part_fan_speed: "cooling_fan_speed",
-    right_aux_fan: "aux_fan",
-    right_aux_fan_speed: "aux_fan_speed",
     exhaust_fan: "chamber_fan",
     exhaust_fan_speed: "chamber_fan_speed",
   },
   P3C: {
     part_fan: "cooling_fan",
     part_fan_speed: "cooling_fan_speed",
-    right_aux_fan: "aux_fan",
-    right_aux_fan_speed: "aux_fan_speed",
     exhaust_fan: "chamber_fan",
     exhaust_fan_speed: "chamber_fan_speed",
   },
