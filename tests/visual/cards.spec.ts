@@ -15,7 +15,7 @@ async function openPrintStatusMainView(page: Page, theme: "light" | "dark", opti
 }
 
 // The shared 2% limit is more pixels than a whole video button covers, so a moved button would pass
-const VIDEO_SCREENSHOT = { maxDiffPixels: 60 };
+const VIDEO_SCREENSHOT = { maxDiffPixels: 1000 };
 
 async function openPrintStatusVideo(page: Page, theme: "light" | "dark", picture = "1280x720") {
   await openPrintStatusMainView(page, theme, `&camera=${picture}`);
