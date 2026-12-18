@@ -218,12 +218,8 @@ export default css`
     position: relative;
   }
 
-  .ha-bambulab-ssc-preview ha-camera-stream {
-    display: flex;
-    width: auto;
-    height: auto;
-    max-width: 100%;
-    max-height: 100%;
+  .ha-bambulab-ssc-preview.video-feed {
+    container-type: size;
   }
 
   .ha-bambulab-ssc-progress-container {
@@ -799,13 +795,20 @@ export default css`
     right: 28px;
   }
 
+  /* Exactly as large as the picture, so the buttons sit on it */
   .video-wrapper {
     position: relative;
-    display: flex;
-    width: auto;
-    height: auto;
-    max-width: 100%;
-    max-height: 100%;
+    flex: none;
+    aspect-ratio: var(--video-aspect);
+    width: min(100cqw, calc(100cqh * var(--video-aspect)));
+  }
+
+  .video-wrapper ha-camera-stream {
+    display: block;
+    width: 100%;
+    height: 100%;
+    /* Home Assistant's player otherwise leaves room for its toolbar, even in fullscreen */
+    --video-max-height: none;
   }
 
   .video-maximize-btn ha-icon,
@@ -852,14 +855,9 @@ export default css`
     overflow: hidden;
   }
 
-  .ha-bambulab-ssc-left-column.video-maximized video {
-    max-width: 100%;
-    max-height: 100%;
-    width: auto !important;
-    height: auto !important;
-    object-fit: contain;
-    display: block;
-    background: black;
+  .video-maximized .ha-bambulab-ssc-preview-and-status {
+    width: 100%;
+    height: 100%;
   }
 
   .ha-bambulab-ssc-left-column.video-maximized img {

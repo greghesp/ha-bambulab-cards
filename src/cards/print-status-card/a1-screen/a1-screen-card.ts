@@ -52,6 +52,9 @@ interface AMS {
   ams3h3pLayout?: Ams3h3pLayout<{ entity_id: string }>;
 }
 
+// Used until the camera picture has loaded and its own shape is known
+const DEFAULT_VIDEO_ASPECT_RATIO = 16 / 9;
+
 const processedCoverImages = new Map<string, { source: string; image: string }>();
 
 @customElement("a1-screen-card")
@@ -824,6 +827,11 @@ export class A1ScreenCard extends LitElement {
     this.page = Page.Ams
   }
 
+  private _handleImageCameraLoad(event: Event) {
+    const img = event.currentTarget as HTMLImageElement;
+    this.videoAspectRatio = img.naturalWidth / img.naturalHeight;
+  }
+
   #updateVideoAspectRatio() {
     if (!this.showVideoFeed) return;
 
@@ -873,13 +881,15 @@ export class A1ScreenCard extends LitElement {
         <ha-camera-stream
           muted
           .hass=${this._hass}
-          .stateObj=${this._hass.states[this._deviceEntities['camera'].entity_id]}
-          style=${this.videoAspectRatio ? `aspect-ratio: ${this.videoAspectRatio};` : ''}>
+          .stateObj=${this._hass.states[this._deviceEntities['camera'].entity_id]}>
         </ha-camera-stream>
       `
     } else if (this._deviceEntities['p1p_camera'] && !helpers.isEntityUnavailable(this._hass, this._deviceEntities['p1p_camera'])) {
       videoHtml = html`
-        <img class="image_camera" src="${helpers.getImageUrl(this._hass, this._deviceEntities['p1p_camera'])}"/>
+        <img
+          class="image_camera"
+          src="${helpers.getImageUrl(this._hass, this._deviceEntities['p1p_camera'])}"
+          @load="${this._handleImageCameraLoad}"/>
       `
     }
 
@@ -902,7 +912,7 @@ export class A1ScreenCard extends LitElement {
             `}
             ${this.showVideoFeed
               ? html `
-                <div class="video-wrapper">
+                <div class="video-wrapper" style="--video-aspect: ${this.videoAspectRatio || DEFAULT_VIDEO_ASPECT_RATIO}">
                   ${videoHtml}
                   ${this.videoMaximized ?
                   html`
