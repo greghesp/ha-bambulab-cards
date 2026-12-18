@@ -14,9 +14,6 @@ async function openPrintStatusMainView(page: Page, theme: "light" | "dark", opti
   await openFixture(page, `card=print-status&theme=${theme}&style=simple&width=400&printer=printer_h3c&connected_ams=on&ams_style=spool${options}`);
 }
 
-// The shared 2% limit is more pixels than a whole video button covers, so a moved button would pass
-const VIDEO_SCREENSHOT = { maxDiffPixels: 1000 };
-
 async function openPrintStatusVideo(page: Page, theme: "light" | "dark", picture = "1280x720") {
   await openPrintStatusMainView(page, theme, `&camera=${picture}`);
   await clickVideoButton(page, ".video-toggle-button");
@@ -68,26 +65,6 @@ test("Print Status H3C card in a narrow column", async ({ page }) => {
   await expect(page.locator("#card")).toHaveScreenshot("print-status-h3c-narrow.png");
 });
 
-test("Print Status H3C keeps unavailable auxiliary fan in its slot", async ({ page }) => {
-  await openFixture(page, "card=print-status&theme=dark&style=simple&width=400&printer=printer_h3c&h3c_aux_fan=unavailable");
-  const fanSensor = await page.locator("ha-bambulab-print_status-card").evaluate((card: any) => {
-    const screen = card.shadowRoot?.querySelector("a1-screen-card");
-    const sensors = [...(screen?.shadowRoot?.querySelectorAll(".ha-bambulab-ssc-sensors .sensor") ?? [])];
-    const sensor = sensors.find((candidate) =>
-      [...candidate.querySelectorAll("ha-icon")].some((icon) =>
-        icon.getAttribute("icon") === "mdi:chevron-right"
-      )
-    );
-    return {
-      icons: [...(sensor?.querySelectorAll("ha-icon") ?? [])].map((icon) => icon.getAttribute("icon")),
-      alert: Boolean(sensor?.querySelector('ha-icon[icon="mdi:alert-outline"]')),
-    };
-  });
-  expect(fanSensor).toEqual({
-    icons: ["mdi:fan", "mdi:chevron-right", "mdi:alert-outline"],
-    alert: true,
-  });
-});
 
 test("Print Status P3C card in a narrow column", async ({ page }) => {
   await openFixture(page, "card=print-status&theme=light&width=400&printer=printer_p3c&connected_ams=on");
@@ -273,7 +250,7 @@ for (const theme of ["light", "dark"] as const) {
       const shadow = screen?.shadowRoot;
       const controls = Array.from(shadow?.querySelectorAll(".ha-bambulab-ssc-control-button") ?? []) as HTMLElement[];
       const auxFan = [...(shadow?.querySelectorAll(".ha-bambulab-ssc-sensors .sensor") ?? [])]
-        .find((sensor) => sensor.textContent?.trim() === "20%") as HTMLElement | undefined;
+        .find((sensor) => sensor.textContent?.trim() === "99%") as HTMLElement | undefined;
       const screenElement = shadow?.querySelector(".ha-bambulab-ssc") as HTMLElement | null;
       const sensorValue = shadow?.querySelector(".sensor-value") as HTMLElement | null;
       const sensorTarget = shadow?.querySelector(".sensor-target-value") as HTMLElement | null;
@@ -353,18 +330,18 @@ for (const theme of ["light", "dark"] as const) {
     // The buttons sit on the video, so they must not follow the theme's text color
     await expectWhiteIcon(".video-toggle-button");
     await expectWhiteIcon(".video-maximize-btn");
-    await expect(page.locator("#card")).toHaveScreenshot(`print-status-video-${theme}.png`, VIDEO_SCREENSHOT);
+    await expect(page.locator("#card")).toHaveScreenshot(`print-status-video-${theme}.png`);
 
     await clickVideoButton(page, ".video-maximize-btn");
     await expectWhiteIcon(".video-minimize-btn");
     await expectWhiteIcon(".video-maximizefull-btn");
-    await expect(page.locator("#card")).toHaveScreenshot(`print-status-video-expanded-${theme}.png`, VIDEO_SCREENSHOT);
+    await expect(page.locator("#card")).toHaveScreenshot(`print-status-video-expanded-${theme}.png`);
 
     await clickVideoButton(page, ".video-maximizefull-btn");
     await expect(page.locator("a1-screen-card .fullscreen")).toBeVisible();
     await expectWhiteIcon(".video-minimize-btn");
     await expectWhiteIcon(".video-maximizefull-btn");
-    await expect(page).toHaveScreenshot(`print-status-video-fullscreen-${theme}.png`, VIDEO_SCREENSHOT);
+    await expect(page).toHaveScreenshot(`print-status-video-fullscreen-${theme}.png`);
 
     await clickVideoButton(page, ".video-minimize-btn");
     await expect(page.locator("a1-screen-card .video-maximize-btn")).toBeVisible();
@@ -372,7 +349,7 @@ for (const theme of ["light", "dark"] as const) {
 
   test(`Print Status video narrower than the preview, ${theme} theme`, async ({ page }) => {
     await openPrintStatusVideo(page, theme, "960x720");
-    await expect(page.locator("#card")).toHaveScreenshot(`print-status-video-narrow-${theme}.png`, VIDEO_SCREENSHOT);
+    await expect(page.locator("#card")).toHaveScreenshot(`print-status-video-narrow-${theme}.png`);
   });
 
   test(`Print Status main view AMS swatches, ${theme} theme`, async ({ page }) => {

@@ -326,11 +326,12 @@
         addEntity(`${prefix}_part_fan_speed`, deviceId, "part_fan_speed", "100", { unit_of_measurement: "%" });
         addEntity(`fan.panda_${printer}_exhaust_fan`, deviceId, "exhaust_fan", "on", { percentage: 45 });
         addEntity(`${prefix}_exhaust_fan_speed`, deviceId, "exhaust_fan_speed", "45", { unit_of_measurement: "%" });
-        addEntity(`fan.panda_${printer}_right_aux_fan`, deviceId, "right_aux_fan", "on", { percentage: 20 });
-        addEntity(`${prefix}_right_aux_fan_speed`, deviceId, "right_aux_fan_speed", "20", { unit_of_measurement: "%" });
-        if (printer === "h3c" && params.get("h3c_aux_fan") === "unavailable") {
-          addEntity(`${prefix}_right_aux_fan_speed`, deviceId, "right_aux_fan_speed", "unavailable", { unit_of_measurement: "%" });
-        }
+        addEntity(`fan.panda_${printer}_right_aux_fan`, deviceId, "right_aux_fan", "on", { percentage: 99 });
+        // The H3C and P3C have both a left and a right aux fan, shown as Left%/Right%.
+        const leftAux = params.get(`${printer}_left_aux_fan`) === "unavailable" ? "unavailable" : "99";
+        addEntity(`${prefix}_left_aux_fan_speed`, deviceId, "aux_fan_speed", leftAux, { unit_of_measurement: "%" });
+        const rightAux = params.get(`${printer}_right_aux_fan`) === "unavailable" ? "unavailable" : "99";
+        addEntity(`${prefix}_right_aux_fan_speed`, deviceId, "right_aux_fan_speed", rightAux, { unit_of_measurement: "%" });
         addEntity(`button.panda_${printer}_pause`, deviceId, "pause", "unknown", {});
         addEntity(`button.panda_${printer}_resume`, deviceId, "resume", "unavailable", {});
         addEntity(`button.panda_${printer}_stop`, deviceId, "stop", "unknown", {});

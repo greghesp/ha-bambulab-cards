@@ -1063,45 +1063,93 @@ export class A1ScreenCard extends LitElement {
 
   #renderMainSensorColumn() {
     // A1/A2 printers have no aux fan, so that slot shows the part cooling fan instead.
-    const hasAuxFan = !!this._deviceEntities["aux_fan_speed"];
+    const hasAuxFan = !!this._deviceEntities["aux_fan_speed"] || 
+                      !!this._deviceEntities["left_aux_fan_speed"] ||
+                      !!this._deviceEntities["right_aux_fan_speed"]
     return html`
       <div class="ha-bambulab-ssc-sensors">
-        <div class="sensor" @click="${() => this.#clickEntity("target_nozzle_temperature", false, "nozzle_temp")}">
-          <span class="icon-and-target">
-            <ha-icon icon="mdi:printer-3d-nozzle-heat-outline"></ha-icon>
-            <span class="sensor-target-value">
-              ${this.#formattedTemperatureState("target_nozzle_temp")}
-            </span>
-          </span>
-          <span class="sensor-value">${this.#formattedTemperatureState("nozzle_temp")}</span>
-        </div>
-        <div class="sensor" @click="${() => this.#clickEntity("target_bed_temperature", false, "bed_temp")}">
-          <span class="icon-and-target">
-            <ha-icon icon="mdi:radiator"></ha-icon>
-            <span class="sensor-target-value">${this.#formattedTemperatureState("target_bed_temp")}</span>
-          </span>
-          <span class="sensor-value">${this.#formattedTemperatureState("bed_temp")}</span>
-        </div>
-        <div class="sensor" @click="${() => this.#clickEntity("printing_speed", false, "speed_profile")}">
-          <ha-icon icon="mdi:speedometer"></ha-icon>
-          <span class="sensor-value">${this.#attribute("speed_profile", "modifier")}%</span>
-        </div>
-        ${hasAuxFan ? html`
-          <div class="sensor" @click="${() => this.#clickEntity("aux_fan", false, "aux_fan_speed")}">
-            <div class="twoicons">
-              <ha-icon icon="mdi:fan"></ha-icon>
-              <ha-icon icon="mdi:chevron-right"></ha-icon>
-            </div>
-            <span class="sensor-value">
-              ${this.#state("aux_fan_speed") === "unavailable"
-                ? html`<ha-icon icon="mdi:alert-outline"></ha-icon>`
-                : `${this.#state("aux_fan_speed")}%`}
-            </span>
-          </div>
-        ` : this.#renderCoolingFanSensor()}
+        ${this.#renderNozzleTempSensor()}
+        ${this.#renderBedTempSensor()}
+        ${this.#renderSpeedSensor()}
+        ${hasAuxFan ? this.#renderAuxFanSensor() : this.#renderCoolingFanSensor()}
         <div class="ams" @click="${this.#showAmsPage}">
           ${this.#renderAMSSvg(this._selectedAmsIndex, false)}
         </div>
+      </div>
+    `;
+  }
+
+  #renderNozzleTempSensor() {
+    return html`
+      <div class="sensor" @click="${() => this.#clickEntity("target_nozzle_temperature", false, "nozzle_temp")}">
+        <span class="icon-and-target">
+          <ha-icon icon="mdi:printer-3d-nozzle-heat-outline"></ha-icon>
+          <span class="sensor-target-value">
+            ${this.#formattedTemperatureState("target_nozzle_temp")}
+          </span>
+        </span>
+        <span class="sensor-value">${this.#formattedTemperatureState("nozzle_temp")}</span>
+      </div>
+    `;
+  }
+
+  #renderBedTempSensor() {
+    return html`
+      <div class="sensor" @click="${() => this.#clickEntity("target_bed_temperature", false, "bed_temp")}">
+        <span class="icon-and-target">
+          <ha-icon icon="mdi:radiator"></ha-icon>
+          <span class="sensor-target-value">${this.#formattedTemperatureState("target_bed_temp")}</span>
+        </span>
+        <span class="sensor-value">${this.#formattedTemperatureState("bed_temp")}</span>
+      </div>
+    `;
+  }
+
+  #renderSpeedSensor() {
+    return html`
+      <div class="sensor" @click="${() => this.#clickEntity("printing_speed", false, "speed_profile")}">
+        <ha-icon icon="mdi:speedometer"></ha-icon>
+        <span class="sensor-value">${this.#attribute("speed_profile", "modifier")}%</span>
+      </div>
+    `;
+  }
+
+  #isAvailable(state?: string | null): boolean {
+    return state != null && state !== "" && state !== "unavailable" && state !== "unknown";
+  }
+
+  #renderAuxFanSensor() {
+    let left = this.#state("left_aux_fan_speed");
+    const right = this.#state("right_aux_fan_speed");
+
+    // aux_fan_speed-only printers: treat it as the left fan
+    if (!this.#isAvailable(left) && !this.#isAvailable(right)) {
+      left = this.#state("aux_fan_speed");
+    }
+
+    const leftAvailable = this.#isAvailable(left);
+    const rightAvailable = this.#isAvailable(right);
+    const dual = leftAvailable && rightAvailable;
+
+    let value;
+    if (leftAvailable && rightAvailable) {
+      value = `${left}%/${right}%`;
+    } else if (leftAvailable) {
+      value = `${left}%`;
+    } else if (rightAvailable) {
+      value = `${right}%`;
+    } else {
+      value = html`<ha-icon icon="mdi:alert-outline"></ha-icon>`;
+    }
+
+    return html`
+      <div class="sensor" @click="${() => this.#clickEntity("aux_fan", false, "aux_fan_speed")}">
+        <div class="twoicons ${dual ? "dual-icons" : ""}">
+          ${leftAvailable ? html`<ha-icon icon="mdi:chevron-left"></ha-icon>` : nothing}
+          <ha-icon icon="mdi:fan"></ha-icon>
+          ${rightAvailable ? html`<ha-icon icon="mdi:chevron-right"></ha-icon>` : nothing}
+        </div>
+        <span class="sensor-value ${dual ? "dual-value" : ""}">${value}</span>
       </div>
     `;
   }

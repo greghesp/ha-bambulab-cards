@@ -395,6 +395,20 @@ export default css`
     color: var(--text-primary);
   }
 
+  /* Two fan speeds share the one value line, so it gets slightly smaller text */
+  .sensor-value.dual-value {
+    font-size: 12px;
+  }
+
+  /* The three icons over the two fan speeds sit closer together to fit the narrower card */
+  .twoicons.dual-icons {
+    gap: 0;
+  }
+
+  .twoicons.dual-icons ha-icon {
+    margin: 0 -1px;
+  }
+
   .sensor-value ha-icon[icon="mdi:alert-outline"] {
     color: #ffeb3b;
   }
