@@ -530,7 +530,7 @@ export class A1ScreenCard extends LitElement {
     if (this._hass.states[this._deviceEntities["stage"]?.entity_id]?.state != "printing" &&
         this._hass.states[this._deviceEntities["stage"]?.entity_id]?.state != "changing_filament") {
       return nothing;
-    } else if (!this._hass.states[this._deviceEntities['remaining_time']?.entity_id]) {
+    } else if (helpers.isEntityUnavailable(this._hass, this._deviceEntities['remaining_time'])) {
       return nothing;
     } else {
       const remaining = `-${helpers.getFormattedTime(this._hass, this._deviceEntities['remaining_time'].entity_id)}`;
