@@ -28,6 +28,7 @@ import X2D_IMAGE from "../../images/X2D.webp";
 
 import "./a1-screen/a1-screen-card";
 import EntityProvider from "../shared-components/entity-provider";
+import { customEntitiesFromConfig } from "./custom-entities";
 
 registerCustomCard({
   type: PRINT_STATUS_CARD_NAME,
@@ -456,15 +457,7 @@ export class PrintStatusCard extends EntityProvider {
     this._cover_position = (config.cover_position === "right" ? "right" : "left");
     this._camera_position = (config.camera_position === "left" ? "left" : "right");
     this._device_id = config.printer;
-    this._customEntities = {
-      chamber_temp: config.custom_temperature,
-      humidity: config.custom_humidity,
-      power: config.custom_power,
-      chamber_light: config.custom_light,
-      second_light: config.custom_light_2,
-      power_usage: config.custom_power_usage,
-      camera: config.custom_camera
-    };
+    this._customEntities = customEntitiesFromConfig(config);
   }
 
   _loadState() {
