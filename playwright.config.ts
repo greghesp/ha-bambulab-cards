@@ -28,10 +28,14 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
     },
   ],
+  // The fixture server is started and stopped by the test:visual npm script
+  // (see package.json). Spawning it via Playwright's own webServer option
+  // consistently added ~2 minutes of startup delay in WSL, so only reuse it
+  // here if it is already running.
   webServer: {
-    command: "npm run test:visual:serve",
+    command: "node tests/fixture-server.mjs",
     url: "http://127.0.0.1:4173",
-    reuseExistingServer: false,
+    reuseExistingServer: true,
     timeout: 120_000,
   },
 });

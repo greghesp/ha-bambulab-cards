@@ -8,8 +8,6 @@ import { entitiesContext, hassContext } from "~/utils/context";
 import * as helpers from "~/utils/helpers";
 
 const ENTITIES: string[] = [
-  "aux_fan",
-  "aux_fan_speed",
   "bed_temp",
   "camera|camera",
   "chamber_fan",
@@ -61,23 +59,6 @@ const ENTITIES: string[] = [
   "total_layers",
 ];
 
-// Models whose fans the integration names as the printer does. The cards show them as the fans
-// they know.
-const FAN_ALIASES: { [model: string]: { [entity: string]: string } } = {
-  H3C: {
-    part_fan: "cooling_fan",
-    part_fan_speed: "cooling_fan_speed",
-    exhaust_fan: "chamber_fan",
-    exhaust_fan_speed: "chamber_fan_speed",
-  },
-  P3C: {
-    part_fan: "cooling_fan",
-    part_fan_speed: "cooling_fan_speed",
-    exhaust_fan: "chamber_fan",
-    exhaust_fan_speed: "chamber_fan_speed",
-  },
-};
-
 export default class EntityProvider extends LitElement {
   @property({ type: String }) public _device_id: string | undefined;
   @property({ type: Object })
@@ -117,13 +98,6 @@ export default class EntityProvider extends LitElement {
 
   private _resolveDeviceEntities(): { [key: string]: helpers.Entity } {
     const entities = helpers.getBambuDeviceEntities(this._hass, this._device_id, ENTITIES);
-
-    const fanAliases = FAN_ALIASES[this._hass.devices?.[this._device_id!]?.model] ?? {};
-    for (const [entity, alias] of Object.entries(fanAliases)) {
-      if (entities[entity]) {
-        entities[alias] = entities[entity];
-      }
-    }
 
     // Override the entity list with the custom entities if configured.
     if (this._customEntities) {
