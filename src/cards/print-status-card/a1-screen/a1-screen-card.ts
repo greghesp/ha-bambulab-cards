@@ -1063,8 +1063,7 @@ export class A1ScreenCard extends LitElement {
 
   #renderMainSensorColumn() {
     // A1/A2 printers have no aux fan, so that slot shows the part cooling fan instead.
-    const hasAuxFan = !!this._deviceEntities["aux_fan_speed"] || 
-                      !!this._deviceEntities["left_aux_fan_speed"] ||
+    const hasAuxFan = !!this._deviceEntities["left_aux_fan_speed"] ||
                       !!this._deviceEntities["right_aux_fan_speed"]
     return html`
       <div class="ha-bambulab-ssc-sensors">
@@ -1122,14 +1121,11 @@ export class A1ScreenCard extends LitElement {
     let left = this.#state("left_aux_fan_speed");
     const right = this.#state("right_aux_fan_speed");
 
-    // aux_fan_speed-only printers: treat it as the left fan
-    if (!this.#isAvailable(left) && !this.#isAvailable(right)) {
-      left = this.#state("aux_fan_speed");
-    }
-
     const leftAvailable = this.#isAvailable(left);
     const rightAvailable = this.#isAvailable(right);
     const dual = leftAvailable && rightAvailable;
+    const clickEntity = rightAvailable ? "right_aux_fan" : "left_aux_fan"
+    const clickedEntity = rightAvailable ? "right_aux_fan_speed" : "left_aux_fan_speed"
 
     let value;
     if (leftAvailable && rightAvailable) {
@@ -1143,7 +1139,7 @@ export class A1ScreenCard extends LitElement {
     }
 
     return html`
-      <div class="sensor" @click="${() => this.#clickEntity("aux_fan", false, "aux_fan_speed")}">
+      <div class="sensor" @click="${() => this.#clickEntity(clickEntity, false, clickedEntity)}">
         <div class="twoicons ${dual ? "dual-icons" : ""}">
           ${leftAvailable ? html`<ha-icon icon="mdi:chevron-left"></ha-icon>` : nothing}
           <ha-icon icon="mdi:fan"></ha-icon>
