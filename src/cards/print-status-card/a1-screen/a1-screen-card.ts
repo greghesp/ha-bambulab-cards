@@ -1170,12 +1170,12 @@ export class A1ScreenCard extends LitElement {
 
   #renderCoolingFanSensor() {
     return html`
-      <div class="sensor" @click="${() => this.#clickEntity("cooling_fan", false, "cooling_fan_speed")}">
+      <div class="sensor" @click="${() => this.#clickEntity("part_fan", false, "part_fan_speed")}">
         <div class="twoicons">
           <ha-icon icon="mdi:printer-3d"></ha-icon>
           <ha-icon icon="mdi:fan"></ha-icon>
         </div>
-        <span class="sensor-value">${this.#state("cooling_fan_speed") ?? '--'}%</span>
+        <span class="sensor-value">${this.#state("part_fan_speed") ?? '--'}%</span>
       </div>
     `;
   }
