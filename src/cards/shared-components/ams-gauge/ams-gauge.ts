@@ -62,6 +62,7 @@ export class AmsGauges extends LitElement {
         <svg viewBox="0 0 120 120" aria-hidden="true">
           ${unsafeSVG(
             `<g transform="translate(60 60)">${renderSpoolGauge({
+              slot: number,
               colors: [slot.color],
               amount,
               empty: slot.empty,
