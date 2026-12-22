@@ -152,6 +152,35 @@ const amsModels = [
   { spools: 9, model: "AMS 3H" },
 ];
 
+for (const { spools, model } of amsModels) {
+  test(`AMS Gauge, ${model} keeps unchanged gauges across hass updates`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await openFixture(page, `card=ams-gauge&spools=${spools}`);
+    const gauges = page.locator(".spool-gauge");
+    await expect(gauges).toHaveCount(spools);
+    const ids = await gauges.locator("[id]").evaluateAll((defs) => defs.map((def) => def.id));
+    expect(ids.length).toBeGreaterThan(0);
+    expect(new Set(ids).size).toBe(ids.length);
+    if (spools === 4) await expect(gauges.locator("animateTransform")).toHaveCount(1);
+    const retained = await gauges.evaluateAll(async (nodes) => {
+      await (window as any).updateHass();
+      await new Promise(requestAnimationFrame);
+      return nodes.every((node) => node.isConnected);
+    });
+    expect(retained).toBe(true);
+
+    // A real change must still reach the SVG, including the shared 3H/3P drawing.
+    await page.locator("#card > *").evaluate((card: any) => {
+      const hass = card._hass;
+      const id = "sensor.ams_fixture_tray_1";
+      const tray = hass.states[id];
+      const updated = { ...tray, attributes: { ...tray.attributes, remain: 51 } };
+      card.hass = { ...hass, states: { ...hass.states, [id]: updated } };
+    });
+    await expect(gauges.first()).toContainText("51%");
+  });
+}
+
 const amsOptions = [
   { title: "on", info: "on", labels: "on" },
   { title: "on", info: "on", labels: "off" },

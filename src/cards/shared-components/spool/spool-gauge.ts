@@ -1,6 +1,7 @@
 import { getContrastingTextColor } from "../../../utils/helpers";
 
 export interface SpoolGaugeOptions {
+  slot: number;
   colors: string[];
   amount: number;
   empty: boolean;
@@ -9,8 +10,6 @@ export interface SpoolGaugeOptions {
   percentageY?: number;
   active?: boolean;
 }
-
-let gaugeId = 0;
 
 function escapeXml(value: string): string {
   return String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
@@ -25,7 +24,9 @@ export function renderSpoolGauge(options: SpoolGaugeOptions): string {
     percentageY = 38,
     active = false,
   } = options;
-  const id = `spool-gauge-${++gaugeId}`;
+  // Each gauge view has its own shadow root. Stable slot IDs let Lit reuse
+  // unchanged SVG (including the active animation) across hass updates.
+  const id = `spool-gauge-${options.slot}`;
 
   if (empty || offline) {
     return `<g class="spool-gauge"><circle r="51" fill="#1e1e1e" stroke="#555" stroke-width="2" stroke-dasharray="4 4"/>` +

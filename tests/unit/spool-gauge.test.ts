@@ -3,6 +3,7 @@ import { renderSpoolGauge } from "../../src/cards/shared-components/spool/spool-
 
 function renderGauge(color: string, amount = 75): string {
   return renderSpoolGauge({
+    slot: 1,
     colors: [color],
     amount,
     empty: false,
