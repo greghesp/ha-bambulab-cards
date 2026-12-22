@@ -1124,12 +1124,28 @@ export class A1ScreenCard extends LitElement {
     const leftAvailable = this.#isAvailable(left);
     const rightAvailable = this.#isAvailable(right);
     const dual = leftAvailable && rightAvailable;
-    const clickEntity = rightAvailable ? "right_aux_fan" : "left_aux_fan"
-    const clickedEntity = rightAvailable ? "right_aux_fan_speed" : "left_aux_fan_speed"
+    const openFan = (side: "left" | "right") =>
+      this.#clickEntity(`${side}_aux_fan`, false, `${side}_aux_fan_speed`);
+    // With both fans shown, each chevron and each percentage opens its own fan. The icons can
+    // wrap onto two lines in a narrow card, so this goes by element rather than by position.
+    const sideTarget = (side: "left" | "right") => (ev: Event) => {
+      ev.stopPropagation();
+      openFan(side);
+    };
+    // Anywhere else on the tile opens the fan on that side of it.
+    const onTileClick = (ev: MouseEvent) => {
+      if (!dual) {
+        openFan(rightAvailable ? "right" : "left");
+        return;
+      }
+      const rect = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+      openFan(ev.clientX < rect.left + rect.width / 2 ? "left" : "right");
+    };
 
     let value;
-    if (leftAvailable && rightAvailable) {
-      value = `${left}%/${right}%`;
+    if (dual) {
+      value = html`<span class="aux-fan-left" @click="${sideTarget("left")}">${left}%</span>/<span
+        class="aux-fan-right" @click="${sideTarget("right")}">${right}%</span>`;
     } else if (leftAvailable) {
       value = `${left}%`;
     } else if (rightAvailable) {
@@ -1139,11 +1155,13 @@ export class A1ScreenCard extends LitElement {
     }
 
     return html`
-      <div class="sensor" @click="${() => this.#clickEntity(clickEntity, false, clickedEntity)}">
+      <div class="sensor" @click="${onTileClick}">
         <div class="twoicons ${dual ? "dual-icons" : ""}">
-          ${leftAvailable ? html`<ha-icon icon="mdi:chevron-left"></ha-icon>` : nothing}
+          ${leftAvailable ? html`<ha-icon icon="mdi:chevron-left" title="Left aux fan"
+            @click="${dual ? sideTarget("left") : nothing}"></ha-icon>` : nothing}
           <ha-icon icon="mdi:fan"></ha-icon>
-          ${rightAvailable ? html`<ha-icon icon="mdi:chevron-right"></ha-icon>` : nothing}
+          ${rightAvailable ? html`<ha-icon icon="mdi:chevron-right" title="Right aux fan"
+            @click="${dual ? sideTarget("right") : nothing}"></ha-icon>` : nothing}
         </div>
         <span class="sensor-value ${dual ? "dual-value" : ""}">${value}</span>
       </div>

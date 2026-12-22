@@ -71,6 +71,74 @@ test("Print Status P3C card in a narrow column", async ({ page }) => {
   await expect(page.locator("#card")).toHaveScreenshot("print-status-p3c-narrow.png");
 });
 
+// Collects the entity of every more-info dialog the cards ask Home Assistant to open
+async function recordMoreInfo(page: Page) {
+  await page.evaluate(() => {
+    (window as any).moreInfo = [];
+    window.addEventListener("hass-more-info", (ev: any) => (window as any).moreInfo.push(ev.detail.entityId));
+  });
+  return async () => {
+    const opened = await page.evaluate(() => (window as any).moreInfo.splice(0));
+    return opened;
+  };
+}
+
+test("Print Status X2D card shows and controls both aux fans", async ({ page }) => {
+  await openFixture(page, "card=print-status&theme=light&width=400&printer=printer_x2d&connected_ams=on");
+  const card = page.locator("ha-bambulab-print_status-card");
+  const leftFan = card.locator("#left_aux_fan_speed");
+  const rightFan = card.locator("#right_aux_fan_speed");
+  await expect(leftFan).toHaveText("30%");
+  await expect(rightFan).toHaveText("70%");
+
+  // The left fan sits on the left of the picture and the right fan mirrors it on the right
+  const leftBox = (await leftFan.boundingBox())!;
+  const rightBox = (await rightFan.boundingBox())!;
+  expect(leftBox.x + leftBox.width).toBeLessThan(rightBox.x);
+  expect(Math.abs(leftBox.y - rightBox.y)).toBeLessThan(2);
+
+  const opened = await recordMoreInfo(page);
+  await leftFan.click();
+  expect(await opened()).toEqual(["fan.panda_x2d_left_aux_fan"]);
+  await rightFan.click();
+  expect(await opened()).toEqual(["fan.panda_x2d_right_aux_fan"]);
+
+  await page.mouse.move(0, 0);
+  await expect(page.locator("#card")).toHaveScreenshot("print-status-x2d-narrow.png");
+});
+
+test("Print Status simple X2D card controls each aux fan from its own side", async ({ page }) => {
+  await openFixture(page, "card=print-status&theme=light&style=simple&width=400&printer=printer_x2d&connected_ams=on");
+  const screen = page.locator("ha-bambulab-print_status-card a1-screen-card");
+  const auxFan = screen.locator(".sensor").filter({ hasText: "30%/70%" });
+  await expect(auxFan).toHaveCount(1);
+
+  const opened = await recordMoreInfo(page);
+  await auxFan.locator('ha-icon[icon="mdi:chevron-left"]').click();
+  expect(await opened()).toEqual(["fan.panda_x2d_left_aux_fan"]);
+  await auxFan.locator('ha-icon[icon="mdi:chevron-right"]').click();
+  expect(await opened()).toEqual(["fan.panda_x2d_right_aux_fan"]);
+
+  // The percentages are shown as Left%/Right% and each opens its own fan
+  await expect(auxFan.locator(".sensor-value")).toHaveText("30%/70%");
+  await auxFan.locator(".aux-fan-left").click();
+  expect(await opened()).toEqual(["fan.panda_x2d_left_aux_fan"]);
+  await auxFan.locator(".aux-fan-right").click();
+  expect(await opened()).toEqual(["fan.panda_x2d_right_aux_fan"]);
+
+  // Anywhere else on the tile opens a single fan, never both
+  await auxFan.locator('ha-icon[icon="mdi:fan"]').click();
+  expect(await opened()).toHaveLength(1);
+});
+
+test("Print Status simple card with one aux fan still opens that fan", async ({ page }) => {
+  await openFixture(page, "card=print-status&theme=light&style=simple&width=400&printer=printer_h3c&connected_ams=on");
+  const auxFan = page.locator("ha-bambulab-print_status-card a1-screen-card .sensor").filter({ hasText: /^\s*99%\s*$/ });
+  const opened = await recordMoreInfo(page);
+  await auxFan.click();
+  expect(await opened()).toEqual(["fan.panda_h3c_right_aux_fan"]);
+});
+
 const amsCards = [
   { card: "ams", label: "AMS" },
   { card: "ams-graphic", label: "AMS Graphic" },
