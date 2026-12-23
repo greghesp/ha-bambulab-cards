@@ -412,7 +412,9 @@ export class A1ScreenCard extends LitElement {
   }
 
   #clickEntity(key: string, force: boolean = false, fallbackKey?: string) {
-    if (!force && (this.hideControls || this.#isMqttEncryptionEnabled())) {
+    // Not every printer has the control, e.g. a P1S can't set a chamber temperature.
+    const missing = !this._deviceEntities[key];
+    if (missing || (!force && (this.hideControls || this.#isMqttEncryptionEnabled()))) {
       if (fallbackKey && this._deviceEntities[fallbackKey]) {
         // The fallback is a read-only sensor, so always allow it.
         this.#clickEntity(fallbackKey, true);
