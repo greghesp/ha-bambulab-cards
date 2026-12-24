@@ -19,6 +19,7 @@ export interface Slot {
   empty: boolean;
   color: string;
   remain: number;
+  hasCustomRemaining?: boolean;
   type: string;
   name: string;
   active: boolean;

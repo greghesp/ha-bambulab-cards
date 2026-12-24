@@ -7,6 +7,7 @@
  */
 
 import { Slot, trayIsEmpty, TRANSLUCENT_COLOR } from "./geo";
+import { readRemaining, remainingPercent } from "../shared-components/spool/remaining";
 
 const ENTITY_ID_TRAY = /_tray_(\d+)$/;
 const ENTITY_ID_NUMBER = /_(\d+)$/;
@@ -44,8 +45,19 @@ export function findTrayEntities(hass: any, entityIds: string[]): string[] {
     .map((t) => t.id);
 }
 
+/** Only override the displayed percentage. Keep the original tray for labels and actions. */
+export function graphicRemaining(hass: any, config: any, slot: number, trayWeight: unknown) {
+  const id = config?.[`custom_remaining_${slot}`];
+  if (!id) return undefined;
+  const sensor = hass.states[id];
+  if (sensor?.attributes?.restored) return undefined;
+  const pct = remainingPercent(readRemaining(sensor), trayWeight);
+  if (pct === undefined || !Number.isFinite(pct) || pct < 0) return undefined;
+  return Math.min(100, Math.round(pct));
+}
+
 /** What a tray entity says about its slot, for drawing it. */
-export function readSlot(hass: any, entityId: string): Slot {
+export function readSlot(hass: any, entityId: string, config?: any): Slot {
   if (!entityId) {
     return { empty: true, type: "", color: "#000000", remain: -1, name: "", active: false };
   }
@@ -75,6 +87,12 @@ export function readSlot(hass: any, entityId: string): Slot {
         ? rawColor.slice(0, 7)
         : "#888888";
   const remainNum = a.remain == null ? -1 : Number(a.remain);
+  // A missing tray can leave gaps in the list of discovered entities.
+  let custom: number | undefined;
+  if (!empty && config) {
+    const slot = traySlot(hass, entityId) ?? (config.trays?.indexOf(entityId) ?? -1) + 1;
+    if (slot > 0) custom = graphicRemaining(hass, config, slot, a.tray_weight);
+  }
   const label = empty
     ? ""
     : a.type && a.type !== "?"
@@ -85,7 +103,8 @@ export function readSlot(hass: any, entityId: string): Slot {
   return {
     empty,
     color,
-    remain: Number.isNaN(remainNum) ? -1 : remainNum,
+    remain: custom ?? (Number.isNaN(remainNum) ? -1 : remainNum),
+    hasCustomRemaining: custom !== undefined,
     type: label || "?",
     name: a.name || st.state || "",
     active: !!(a.active || a.in_use),

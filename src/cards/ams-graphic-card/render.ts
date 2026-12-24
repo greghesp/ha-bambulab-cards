@@ -55,7 +55,7 @@ function spoolSvg(cx: number, s: Slot, geo: VariantGeo, showRemaining: boolean):
   o += `<rect x="${f(rx0)}" y="${f(by)}" width="${f(rw)}" height="${f(bh)}" fill="${esc(s.color)}"/>`;
   o += `<rect x="${f(rx0)}" y="${f(by)}" width="${f(rw)}" height="${f(bh)}" fill="url(#a2p-hatch)"/>`;
 
-  if (showRemaining && !s.empty && s.remain > 0) {
+  if (showRemaining && !s.empty && (s.remain > 0 || s.hasCustomRemaining)) {
     const txt = `${Math.round(s.remain)}%`;
     const bcx = rx0 + rw / 2;
     let bcy = by + bh / 2;
