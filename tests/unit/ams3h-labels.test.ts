@@ -6,7 +6,12 @@ const AMS = "ams_3p";
 const UNKNOWN = { unknown: true, empty: false, name: "?", type: "?", color: "#00000000", remain: -1 };
 const PLA = { unknown: false, empty: false, name: "Bambu PLA", type: "PLA", color: "#22A041", remain: 80 };
 
-async function slotTwo(attributes: object, config: object, gauge: boolean): Promise<Element> {
+async function slotTwo(
+  attributes: object,
+  config: object,
+  gauge: boolean,
+  sensors = {}
+): Promise<Element> {
   const id = `sensor.${AMS}_tray_2`;
   const el = document.createElement("bambu-lab-ams3h-graphic") as any;
   el.slotCount = 7;
@@ -19,7 +24,10 @@ async function slotTwo(attributes: object, config: object, gauge: boolean): Prom
     entities: {
       [id]: { entity_id: id, device_id: AMS, platform: "bambu_lab", translation_key: "tray" },
     },
-    states: { [id]: { entity_id: id, state: "?", attributes: { slot: 2, ...attributes } } },
+    states: {
+      ...sensors,
+      [id]: { entity_id: id, state: "?", attributes: { slot: 2, ...attributes } },
+    },
   };
   document.body.append(el);
   await el.updateComplete;
@@ -41,6 +49,14 @@ describe("AMS 3H / 3P filament labels", () => {
     (SVGElement.prototype as any).getBBox ??= () => ({ x: 0, y: 0, width: 0, height: 0 });
   });
   afterEach(() => document.body.replaceChildren());
+
+  it("shows a custom remaining percentage on the matching photo slot and tooltip", async () => {
+    const slot = await slotTwo(PLA, { custom_remaining_2: "sensor.remaining" }, false, {
+      "sensor.remaining": { state: "425", attributes: { unit_of_measurement: "g" } },
+    });
+    expect(drawn(slot)).toContain("43%");
+    expect(slot.querySelector("title")?.textContent).toContain("43%");
+  });
 
   for (const [style, gauge] of [["photo", false], ["gauge", true]] as const) {
     it(`labels an unknown filament with a question mark (${style})`, async () => {
