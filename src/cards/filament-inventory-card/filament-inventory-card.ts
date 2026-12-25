@@ -68,14 +68,21 @@ export class FilamentInventoryCard extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     if (this._hass && this._config.inventory) this._refresh();
-    this._timer = setInterval(() => { if (this._hass && this._config.inventory) this._refresh(); }, 60000);
+    this._timer = setInterval(() => { if (!document.hidden && this._hass && this._config.inventory) this._refresh(); }, 60000);
+    document.addEventListener("visibilitychange", this._onVisibilityChange);
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
     clearInterval(this._timer);
+    document.removeEventListener("visibilitychange", this._onVisibilityChange);
     this._request++;
   }
+
+  private _onVisibilityChange = (): void => {
+    // Refresh when the tab becomes visible again; skip polling while hidden so we don't fail on a dropped websocket.
+    if (!document.hidden && this.isConnected && this._hass && this._config.inventory) this._refresh();
+  };
 
   private async _refresh(): Promise<void> {
     const request = ++this._request;
@@ -83,7 +90,7 @@ export class FilamentInventoryCard extends LitElement {
     try {
       const result = await this._hass.callService("bambu_lab", "get_filament_inventory", {
         device_id: this._config.inventory,
-      }, undefined, true, true);
+      }, undefined, false, true);
       if (request !== this._request) return;
       const response = result?.response;
       if (response?.error) throw new Error(response.error);
