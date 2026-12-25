@@ -28,7 +28,6 @@ export class FilamentInventoryCard extends LitElement {
   @state() private _collapsed = new Set<string>();
   private _sensorVersion = "";
   private _request = 0;
-  private _timer?: ReturnType<typeof setInterval>;
 
   static async getConfigElement() {
     await import("./filament-inventory-card-editor");
@@ -68,12 +67,10 @@ export class FilamentInventoryCard extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     if (this._hass && this._config.inventory) this._refresh();
-    this._timer = setInterval(() => { if (this._hass && this._config.inventory) this._refresh(); }, 60000);
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
-    clearInterval(this._timer);
     this._request++;
   }
 
@@ -83,7 +80,7 @@ export class FilamentInventoryCard extends LitElement {
     try {
       const result = await this._hass.callService("bambu_lab", "get_filament_inventory", {
         device_id: this._config.inventory,
-      }, undefined, true, true);
+      }, undefined, false, true);
       if (request !== this._request) return;
       const response = result?.response;
       if (response?.error) throw new Error(response.error);
