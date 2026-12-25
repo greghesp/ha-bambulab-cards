@@ -161,7 +161,16 @@ for (const { spools, model } of amsModels) {
     const ids = await gauges.locator("[id]").evaluateAll((defs) => defs.map((def) => def.id));
     expect(ids.length).toBeGreaterThan(0);
     expect(new Set(ids).size).toBe(ids.length);
-    if (spools === 4) await expect(gauges.locator("animateTransform")).toHaveCount(1);
+    await expect(gauges.locator("animateTransform")).toHaveCount(0);
+    await expect(gauges.locator("mask")).toHaveCount(0);
+    if (spools === 1 || spools === 4) {
+      const spin = gauges.locator(".spool-gauge-spin");
+      await expect(spin).toHaveCount(1);
+      const running = await spin.evaluate((el) =>
+        el.getAnimations().some((animation) => animation.playState === "running")
+      );
+      expect(running).toBe(true);
+    }
     const retained = await gauges.evaluateAll(async (nodes) => {
       await (window as any).updateHass();
       await new Promise(requestAnimationFrame);
@@ -180,6 +189,18 @@ for (const { spools, model } of amsModels) {
     await expect(gauges.first()).toContainText("51%");
   });
 }
+
+test("AMS Gauge stops and hides the active spin under reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openFixture(page, "card=ams-gauge&spools=4");
+  const active = page.locator(".spool-gauge-active");
+  await expect(active).toHaveCount(1);
+  await expect(active).toBeHidden();
+  const running = await page
+    .locator(".spool-gauge-spin")
+    .evaluate((el) => el.getAnimations().some((animation) => animation.playState === "running"));
+  expect(running).toBe(false);
+});
 
 const amsOptions = [
   { title: "on", info: "on", labels: "on" },
