@@ -492,9 +492,12 @@ for (const theme of ["light", "dark"] as const) {
       const states = card._hass?.states || {};
       const vector = shadow?.querySelector("ha-bambulab-vector-ams");
       const bodySpools = [...(vector?.shadowRoot?.querySelectorAll("ha-bambulab-spool") || [])] as any[];
+      const zoneReadings = [...(vector?.shadowRoot?.querySelectorAll(".ams3p-zone-reading") || [])]
+        .map((el: Element) => (el.textContent || "").trim());
       return {
         swatches,
         bodySlots: bodySpools.map((spool) => states[spool.entity_id]?.attributes?.slot),
+        zoneReadings,
       };
     });
     expect(consistency).toEqual({
@@ -510,6 +513,7 @@ for (const theme of ["light", "dark"] as const) {
         { fill: "#607D8B", emptyMark: false },
       ],
       bodySlots: [2, 4, 6, 8, 1, 3, 5, 7, 9],
+      zoneReadings: ["28°C", "38%"],
     });
     await expect(page.locator("#card")).toHaveScreenshot(`print-status-h3c-ams-spools-${theme}.png`);
   });
