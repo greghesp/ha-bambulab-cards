@@ -11,7 +11,7 @@ import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { esc, trayIsEmpty } from "./geo";
 import * as helpers from "../../utils/helpers";
 import { findAmsZones, findDryBoxZone } from "../ams-card/zones";
-import { renderSpoolGauge } from "../shared-components/spool/spool-gauge";
+import { renderSpoolGauge, SPOOL_GAUGE_SPIN_CSS } from "../shared-components/spool/spool-gauge";
 import "../shared-components/ams-popup/ams-popup";
 import {
   PHOTO_STYLES,
@@ -682,6 +682,7 @@ export class Ams3hGraphic extends LitElement {
       @media(prefers-reduced-motion:reduce){.drying-frame{animation:none}}
       .slot:focus-visible{outline:3px solid var(--a2p-accent)}
       .nozzle-badge{position:absolute;top:10px;right:14px;z-index:2}
+      ${SPOOL_GAUGE_SPIN_CSS}
       </style><ha-card><svg class="art ams3h-art" viewBox="152 64 1096 532" xmlns="http://www.w3.org/2000/svg" aria-label="AMS-3${r.count === 7 ? "P" : "H"}${a2pText(this?._hass, "spoolStatus")}">
       <rect x="152" y="64" width="1096" height="532" rx="18" fill="var(--a2p-panel)"/>
       <path d="M152 496H1248V578Q1248 596 1230 596H170Q152 596 152 578Z" fill="none"/>

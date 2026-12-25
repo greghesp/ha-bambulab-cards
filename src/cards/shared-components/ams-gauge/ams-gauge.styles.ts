@@ -1,6 +1,9 @@
-import { css } from "lit";
+import { css, unsafeCSS } from "lit";
+import { SPOOL_GAUGE_SPIN_CSS } from "../spool/spool-gauge";
 
 export default css`
+  ${unsafeCSS(SPOOL_GAUGE_SPIN_CSS)}
+
   :host {
     display: block;
   }
