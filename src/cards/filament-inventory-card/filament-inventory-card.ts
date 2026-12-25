@@ -28,7 +28,6 @@ export class FilamentInventoryCard extends LitElement {
   @state() private _collapsed = new Set<string>();
   private _sensorVersion = "";
   private _request = 0;
-  private _timer?: ReturnType<typeof setInterval>;
 
   static async getConfigElement() {
     await import("./filament-inventory-card-editor");
@@ -68,21 +67,12 @@ export class FilamentInventoryCard extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     if (this._hass && this._config.inventory) this._refresh();
-    this._timer = setInterval(() => { if (!document.hidden && this._hass && this._config.inventory) this._refresh(); }, 60000);
-    document.addEventListener("visibilitychange", this._onVisibilityChange);
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
-    clearInterval(this._timer);
-    document.removeEventListener("visibilitychange", this._onVisibilityChange);
     this._request++;
   }
-
-  private _onVisibilityChange = (): void => {
-    // Refresh when the tab becomes visible again; skip polling while hidden so we don't fail on a dropped websocket.
-    if (!document.hidden && this.isConnected && this._hass && this._config.inventory) this._refresh();
-  };
 
   private async _refresh(): Promise<void> {
     const request = ++this._request;
