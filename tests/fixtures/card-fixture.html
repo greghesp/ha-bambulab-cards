@@ -281,81 +281,47 @@
         Object.assign(hassStates, Object.fromEntries([state(id, value, attributes)]));
       }
 
-      addEntity("sensor.panda_nozzle_temperature", "printer_x1c", "nozzle_temp", "225", { unit_of_measurement: "°C", device_class: "temperature" });
-      addEntity("sensor.panda_target_nozzle_temperature", "printer_x1c", "target_nozzle_temp", "240", { unit_of_measurement: "°C", device_class: "temperature" });
-      addEntity("sensor.panda_bed_temperature", "printer_x1c", "bed_temp", "60", { unit_of_measurement: "°C", device_class: "temperature" });
-      addEntity("sensor.panda_target_bed_temperature", "printer_x1c", "target_bed_temp", "65", { unit_of_measurement: "°C", device_class: "temperature" });
-      addEntity("sensor.panda_chamber_temperature", "printer_x1c", "chamber_temp", "28", { unit_of_measurement: "°C", device_class: "temperature" });
-      addEntity("sensor.panda_humidity", "printer_x1c", "humidity", "42", { unit_of_measurement: "%", device_class: "humidity" });
-      addEntity("sensor.panda_print_progress", "printer_x1c", "print_progress", "68", { unit_of_measurement: "%" });
-      addEntity("sensor.panda_remaining_time", "printer_x1c", "remaining_time", "54", { unit_of_measurement: "min" });
-      addEntity("sensor.panda_end_time", "printer_x1c", "end_time", "2026-12-12T14:32:00+00:00", {});
-      addEntity("light.panda_chamber_light", "printer_x1c", "chamber_light", "on", {});
-      addEntity("sensor.panda_print_status", "printer_x1c", "print_status", "running", {});
-      addEntity("sensor.panda_stage", "printer_x1c", "stage", "printing", {});
-      addEntity("sensor.panda_target_chamber_temperature", "printer_x1c", "target_chamber_temp", "22", { unit_of_measurement: "°C", device_class: "temperature" });
-      addEntity("sensor.panda_current_layer", "printer_x1c", "current_layer", "42", {});
-      addEntity("sensor.panda_total_layers", "printer_x1c", "total_layers", "420", {});
-      addEntity("sensor.panda_speed_profile", "printer_x1c", "speed_profile", "standard", { modifier: 100 });
-      addEntity("select.panda_printing_speed", "printer_x1c", "printing_speed", "standard", {});
-      addEntity("fan.panda_part_fan", "printer_x1c", "part_fan", "on", { percentage: 100 });
-      addEntity("sensor.panda_part_fan_speed", "printer_x1c", "part_fan_speed", "100", { unit_of_measurement: "%" });
-      addEntity("fan.panda_chamber_fan", "printer_x1c", "chamber_fan", "on", { percentage: 45 });
-      addEntity("sensor.panda_chamber_fan_speed", "printer_x1c", "chamber_fan_speed", "45", { unit_of_measurement: "%" });
-      addEntity("fan.panda_aux_fan", "printer_x1c", "aux_fan", "on", { percentage: 20 });
-      addEntity("sensor.panda_aux_fan_speed", "printer_x1c", "aux_fan_speed", "20", { unit_of_measurement: "%" });
-      // The print is running, so Resume is unavailable. A button's state is when it was last pressed.
-      addEntity("button.panda_pause", "printer_x1c", "pause", "unknown", {});
-      addEntity("button.panda_resume", "printer_x1c", "resume", "unavailable", {});
-      addEntity("button.panda_stop", "printer_x1c", "stop", "unknown", {});
-      addEntity("switch.panda_power", "printer_x1c", "power", "on", {});
-      addEntity("binary_sensor.panda_door_open", "printer_x1c", "door_open", "off", { device_class: "door" });
-      addEntity("sensor.panda_power_usage", "printer_x1c", "power_usage", "123", { unit_of_measurement: "W", device_class: "power" });
-
-      for (const printer of ["h3c", "p3c", "x2d"]) {
+      for (const printer of ["h3c", "p3c", "x1c", "x2d"]) {
         const deviceId = `printer_${printer}`;
-        const prefix = `sensor.panda_${printer}`;
-        addEntity(`${prefix}_nozzle_temperature`, deviceId, "nozzle_temp", "225", { unit_of_measurement: "°C", device_class: "temperature" });
-        addEntity(`${prefix}_target_nozzle_temperature`, deviceId, "target_nozzle_temp", "240", { unit_of_measurement: "°C", device_class: "temperature" });
-        addEntity(`${prefix}_bed_temperature`, deviceId, "bed_temp", "60", { unit_of_measurement: "°C", device_class: "temperature" });
-        addEntity(`${prefix}_target_bed_temperature`, deviceId, "target_bed_temp", "65", { unit_of_measurement: "°C", device_class: "temperature" });
-        addEntity(`${prefix}_chamber_temperature`, deviceId, "chamber_temp", "28", { unit_of_measurement: "°C", device_class: "temperature" });
-        addEntity(`${prefix}_humidity`, deviceId, "humidity", "42", { unit_of_measurement: "%", device_class: "humidity" });
-        addEntity(`${prefix}_print_progress`, deviceId, "print_progress", "68", { unit_of_measurement: "%" });
-        addEntity(`${prefix}_remaining_time`, deviceId, "remaining_time", "54", { unit_of_measurement: "min" });
-        addEntity(`${prefix}_end_time`, deviceId, "end_time", "2026-12-12T14:32:00+00:00", {});
-        addEntity(`${prefix}_print_status`, deviceId, "print_status", "running", {});
-        addEntity(`${prefix}_stage`, deviceId, "stage", "printing", {});
-        addEntity(`${prefix}_target_chamber_temperature`, deviceId, "target_chamber_temp", "22", { unit_of_measurement: "°C", device_class: "temperature" });
-        addEntity(`${prefix}_current_layer`, deviceId, "current_layer", "42", {});
-        addEntity(`${prefix}_total_layers`, deviceId, "total_layers", "420", {});
-        addEntity(`${prefix}_speed_profile`, deviceId, "speed_profile", "standard", { modifier: 100 });
-        addEntity(`select.panda_${printer}_printing_speed`, deviceId, "printing_speed", "standard", {});
-        addEntity(`fan.panda_${printer}_part_fan`, deviceId, "part_fan", "on", { percentage: 100 });
-        addEntity(`${prefix}_part_fan_speed`, deviceId, "part_fan_speed", "100", { unit_of_measurement: "%" });
-        addEntity(`fan.panda_${printer}_exhaust_fan`, deviceId, "exhaust_fan", "on", { percentage: 45 });
-        addEntity(`${prefix}_exhaust_fan_speed`, deviceId, "exhaust_fan_speed", "45", { unit_of_measurement: "%" });
-        if (printer === "x2d") {
-          // The X2D has a left and a right aux fan, each with its own fan and speed entity.
-          // The speeds differ so the tests can tell which fan a control belongs to.
-          addEntity(`fan.panda_x2d_left_aux_fan`, deviceId, "left_aux_fan", "on", { percentage: 30 });
-          addEntity(`${prefix}_left_aux_fan_speed`, deviceId, "left_aux_fan_speed", "30", { unit_of_measurement: "%" });
-          addEntity(`fan.panda_x2d_right_aux_fan`, deviceId, "right_aux_fan", "on", { percentage: 70 });
-          addEntity(`${prefix}_right_aux_fan_speed`, deviceId, "right_aux_fan_speed", "70", { unit_of_measurement: "%" });
-          addEntity(`binary_sensor.panda_x2d_door_open`, deviceId, "door_open", "off", { device_class: "door" });
-        } else {
-          addEntity(`fan.panda_${printer}_right_aux_fan`, deviceId, "right_aux_fan", "on", { percentage: 99 });
-          // The H3C and P3C have both a left and a right aux fan, shown as Left%/Right%.
-          const leftAux = params.get(`${printer}_left_aux_fan`) === "unavailable" ? "unavailable" : "99";
-          addEntity(`${prefix}_left_aux_fan_speed`, deviceId, "aux_fan_speed", leftAux, { unit_of_measurement: "%" });
-          const rightAux = params.get(`${printer}_right_aux_fan`) === "unavailable" ? "unavailable" : "99";
-          addEntity(`${prefix}_right_aux_fan_speed`, deviceId, "right_aux_fan_speed", rightAux, { unit_of_measurement: "%" });
+        const printerName = `panda_${printer}`;
+        addEntity("binary_sensor.${printerName}_door_open", "printer_x1c", "door_open", "off", { device_class: "door" });
+        // The print is running, so Resume is unavailable. A button's state is when it was last pressed.
+        addEntity(`button.${printerName}_pause`, deviceId, "pause", "unknown", {});
+        addEntity(`button.${printerName}_resume`, deviceId, "resume", "unavailable", {});
+        addEntity(`button.${printerName}_stop`, deviceId, "stop", "unknown", {});
+        addEntity(`light.${printerName}_chamber_light`, deviceId, "chamber_light", "on", {});
+        addEntity(`fan.${printerName}_part_fan`, deviceId, "part_fan", "on", { percentage: 100 });
+        addEntity(`fan.${printerName}_chamber_fan`, deviceId, "chamber_fan", "on", { percentage: 45 });
+        addEntity(`fan.${printerName}_left_aux_fan`, deviceId, "left_aux_fan", "on", { percentage: 20 });
+        addEntity(`sensor.${printerName}_bed_temperature`, deviceId, "bed_temp", "60", { unit_of_measurement: "°C", device_class: "temperature" });
+        addEntity(`sensor.${printerName}_exhaust_fan_speed`, deviceId, "exhaust_fan_speed", "45", { unit_of_measurement: "%" });
+        addEntity(`sensor.${printerName}_chamber_temperature`, deviceId, "chamber_temp", "28", { unit_of_measurement: "°C", device_class: "temperature" });
+        addEntity(`sensor.${printerName}_current_layer`, deviceId, "current_layer", "42", {});
+        addEntity(`sensor.${printerName}_end_time`, deviceId, "end_time", "2026-12-12T14:32:00+00:00", {});
+        addEntity(`sensor.${printerName}_humidity`, deviceId, "humidity", "42", { unit_of_measurement: "%", device_class: "humidity" });
+        addEntity(`sensor.${printerName}_left_aux_fan_speed`, deviceId, "left_aux_fan_speed", "30", { unit_of_measurement: "%" });
+        addEntity(`sensor.${printerName}_nozzle_temperature`, deviceId, "nozzle_temp", "225", { unit_of_measurement: "°C", device_class: "temperature" });
+        addEntity(`sensor.${printerName}_part_fan_speed`, deviceId, "part_fan_speed", "100", { unit_of_measurement: "%" });
+        addEntity(`switch.${printerName}_power`, deviceId, "power", "on", {});
+        addEntity(`sensor.${printerName}_power_usage`, deviceId, "power_usage", "123", { unit_of_measurement: "W", device_class: "power" });
+        addEntity(`sensor.${printerName}_print_progress`, deviceId, "print_progress", "68", { unit_of_measurement: "%" });
+        addEntity(`sensor.${printerName}_print_status`, deviceId, "print_status", "running", {});
+        addEntity(`select.${printerName}_printing_speed`, deviceId, "printing_speed", "standard", {});
+        addEntity(`sensor.${printerName}_remaining_time`, deviceId, "remaining_time", "54", { unit_of_measurement: "min" });
+        addEntity(`sensor.${printerName}_speed_profile`, deviceId, "speed_profile", "standard", { modifier: 100 });
+        addEntity(`sensor.${printerName}_stage`, deviceId, "stage", "printing", {});
+        addEntity(`sensor.${printerName}_target_bed_temperature`, deviceId, "target_bed_temp", "65", { unit_of_measurement: "°C", device_class: "temperature" });
+        addEntity(`sensor.${printerName}_target_chamber_temperature`, deviceId, "target_chamber_temp", "22", { unit_of_measurement: "°C", device_class: "temperature" });
+        addEntity(`sensor.${printerName}_target_nozzle_temperature`, deviceId, "target_nozzle_temp", "240", { unit_of_measurement: "°C", device_class: "temperature" });
+        addEntity(`sensor.${printerName}_total_layers`, deviceId, "total_layers", "420", {});
+
+        if (printer != "x1c")
+        {
+          // The X2D, P3C and H3C can have both fans
+          addEntity(`fan.${printerName}_right_aux_fan`, deviceId, "right_aux_fan", "on", { percentage: 70 });
+          addEntity(`sensor.${printerName}_right_aux_fan_speed`, deviceId, "right_aux_fan_speed", "70", { unit_of_measurement: "%" });
         }
-        addEntity(`button.panda_${printer}_pause`, deviceId, "pause", "unknown", {});
-        addEntity(`button.panda_${printer}_resume`, deviceId, "resume", "unavailable", {});
-        addEntity(`button.panda_${printer}_stop`, deviceId, "stop", "unknown", {});
-        addEntity(`switch.panda_${printer}_power`, deviceId, "power", "on", {});
-        addEntity(`light.panda_${printer}_chamber_light`, deviceId, "chamber_light", "on", {});
+
         if (cameraPicture && cameraFeed === "image") {
           // The cards add a query to the address, which a data URL only allows after a #
           addEntity(`image.panda_${printer}_camera`, deviceId, "p1p_camera", "idle", { entity_picture: `${canvas.toDataURL()}#` });
