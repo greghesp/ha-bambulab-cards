@@ -132,11 +132,12 @@ test("Print Status simple X2D card controls each aux fan from its own side", asy
 });
 
 test("Print Status simple card with one aux fan still opens that fan", async ({ page }) => {
-  await openFixture(page, "card=print-status&theme=light&style=simple&width=400&printer=printer_h3c&connected_ams=on");
-  const auxFan = page.locator("ha-bambulab-print_status-card a1-screen-card .sensor").filter({ hasText: /^\s*99%\s*$/ });
+  // The X1C fixture has only a left aux fan, so the tile shows a single percentage
+  await openFixture(page, "card=print-status&theme=light&style=simple&width=400&printer=printer_x1c&connected_ams=on");
+  const auxFan = page.locator("ha-bambulab-print_status-card a1-screen-card .sensor").filter({ hasText: /^\s*30%\s*$/ });
   const opened = await recordMoreInfo(page);
   await auxFan.click();
-  expect(await opened()).toEqual(["fan.panda_h3c_right_aux_fan"]);
+  expect(await opened()).toEqual(["fan.panda_x1c_left_aux_fan"]);
 });
 
 const amsCards = [
@@ -368,7 +369,7 @@ for (const theme of ["light", "dark"] as const) {
       const shadow = screen?.shadowRoot;
       const controls = Array.from(shadow?.querySelectorAll(".ha-bambulab-ssc-control-button") ?? []) as HTMLElement[];
       const auxFan = [...(shadow?.querySelectorAll(".ha-bambulab-ssc-sensors .sensor") ?? [])]
-        .find((sensor) => sensor.textContent?.trim() === "99%") as HTMLElement | undefined;
+        .find((sensor) => sensor.textContent?.trim() === "30%/70%") as HTMLElement | undefined;
       const screenElement = shadow?.querySelector(".ha-bambulab-ssc") as HTMLElement | null;
       const sensorValue = shadow?.querySelector(".sensor-value") as HTMLElement | null;
       const sensorTarget = shadow?.querySelector(".sensor-target-value") as HTMLElement | null;
@@ -415,11 +416,11 @@ for (const theme of ["light", "dark"] as const) {
       height: 300,
       controls: 5,
       controlIcons: 5,
-      sensorIcons: 5,
+      sensorIcons: 6,
       controlsVisible: true,
       sensors: 4,
       ams: 1,
-      auxFanIcons: ["mdi:fan", "mdi:chevron-right"],
+      auxFanIcons: ["mdi:chevron-left", "mdi:fan", "mdi:chevron-right"],
       backgroundColor: theme === "light" ? "rgb(255, 255, 255)" : "rgb(28, 28, 28)",
       textColor: theme === "light" ? "rgb(33, 33, 33)" : "rgb(225, 225, 225)",
       sensorTargetColor: theme === "light" ? "rgb(114, 114, 114)" : "rgb(155, 155, 155)",

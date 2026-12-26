@@ -33,16 +33,16 @@ const PART_FAN = ["mdi:printer-3d", "mdi:fan"];
 
 test("Chamber temperature opens its sensor on a printer that can't set it", async ({ page }) => {
   expect(await clickTile(page, CHAMBER_TEMP, ["target_chamber_temp"])).toEqual([
-    "sensor.panda_chamber_temperature",
+    "sensor.panda_x1c_chamber_temperature",
   ]);
 });
 
 test("A fan tile opens the fan control", async ({ page }) => {
-  expect(await clickTile(page, PART_FAN)).toEqual(["fan.panda_part_fan"]);
+  expect(await clickTile(page, PART_FAN)).toEqual(["fan.panda_x1c_part_fan"]);
 });
 
 test("A fan tile opens the speed sensor when there is no fan control", async ({ page }) => {
-  expect(await clickTile(page, PART_FAN, ["part_fan"])).toEqual(["sensor.panda_part_fan_speed"]);
+  expect(await clickTile(page, PART_FAN, ["part_fan"])).toEqual(["sensor.panda_x1c_part_fan_speed"]);
 });
 
 test("A tile with neither a control nor a sensor does nothing", async ({ page }) => {
