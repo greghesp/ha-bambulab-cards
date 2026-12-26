@@ -13,7 +13,7 @@ import "~/cards/shared-components/vector-ams/vector-ams";
 import "~/cards/shared-components/ams-spools/ams-spools";
 import "~/cards/shared-components/ams-gauge/ams-gauge";
 import "~/cards/ams-graphic-card/ams3h-graphic";
-import { findAmsZones, layoutAms3h3p, Ams3h3pLayout } from "~/cards/ams-card/zones";
+import { findAmsZones, layoutAms3h3p, Ams3h3pLayout, AmsZone } from "~/cards/ams-card/zones";
 import { AMS_3H_3P_TRAYS } from "~/const";
 import "~/cards/shared-components/print-history-popup";
 import "~/cards/shared-components/panda-accessories/panda-accessories";
@@ -50,6 +50,7 @@ interface AMS {
   spools: string[];
   // The AMS 3H and AMS 3P are laid out like the unit, in a back and a front row
   ams3h3pLayout?: Ams3h3pLayout<{ entity_id: string }>;
+  zones: AmsZone[];
 }
 
 // Used until the camera picture has loaded and its own shape is known
@@ -1305,6 +1306,7 @@ export class A1ScreenCard extends LitElement {
             ></bambu-lab-ams3h-graphic>
           ` : html`<ha-bambulab-vector-ams
             .layout=${this._amsList[this._selectedAmsIndex].ams3h3pLayout}
+            .zones=${this._amsList[this._selectedAmsIndex].zones}
             .showType=${false}
             .spoolAnimReflection=${false}
             .spoolAnimWiggle=${false}
@@ -1456,6 +1458,7 @@ export class A1ScreenCard extends LitElement {
             device_id: ams_device_id,
             active: active,
             spools: spools,
+            zones: [],
           });
         }
       } else {
@@ -1470,8 +1473,9 @@ export class A1ScreenCard extends LitElement {
           }
         }
 
+        const zones = isAms3h3p ? findAmsZones(this._hass, ams_device_id) : [];
         const ams3h3pLayout = isAms3h3p
-          ? layoutAms3h3p(device.model, trays, findAmsZones(this._hass, ams_device_id))
+          ? layoutAms3h3p(device.model, trays, zones)
           : undefined;
         // Tray attributes and zones are missing while the printer is unavailable
         if (spools.length === 0 || (isAms3h3p && !ams3h3pLayout)) this.#amsIncomplete = true;
@@ -1481,6 +1485,7 @@ export class A1ScreenCard extends LitElement {
           active: active,
           spools: spools,
           ams3h3pLayout,
+          zones,
         });
       }
     });
