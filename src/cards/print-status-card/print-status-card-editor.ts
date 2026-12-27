@@ -160,6 +160,24 @@ export class PrintControlCardEditor extends LitElement {
       });
     }
 
+    customEntities.push(
+      {
+        name: "custom_progress",
+        label: "Print progress sensor",
+        selector: { entity: { domain: "sensor" } },
+      },
+      {
+        name: "custom_remaining_time",
+        label: "Remaining time sensor",
+        selector: { entity: { domain: "sensor", device_class: "duration" } },
+      },
+      {
+        name: "custom_end_time",
+        label: "End time sensor",
+        selector: { entity: { domain: "sensor", device_class: "timestamp" } },
+      }
+    );
+
     if (this._config?.style === "simple") {
       customEntities.push({
         name: "custom_camera",

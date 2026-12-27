@@ -84,6 +84,11 @@ custom_humidity: sensor.my_chamber_humidity
 custom_light: light.my_printer_light
 custom_power: switch.my_printer_plug
 custom_camera: camera.my_printer_camera
+# Your own print progress (%), remaining time (a duration sensor) and end time (a timestamp sensor),
+# such as a better estimate than the printer's
+custom_progress: sensor.my_print_progress
+custom_remaining_time: sensor.my_print_remaining
+custom_end_time: sensor.my_print_end
 # Graphic and simple styles: a second light or switch, and your own power sensor (such as a smart plug's)
 custom_light_2: light.my_room_light
 custom_power_usage: sensor.my_printer_plug_power
