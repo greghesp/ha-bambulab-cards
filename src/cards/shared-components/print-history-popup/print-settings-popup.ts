@@ -295,11 +295,7 @@ export class PrintSettingsPopup extends LitElement {
     const configPath = this.selected_file!.path.slice(0, -4) + '.slice_info.config';
     const url = `/api/bambu_lab/file_cache/${configPath}`;
     try {
-      const response = await fetch(url, {
-        headers: {
-          'Authorization': `Bearer ${this.hass.auth.data.access_token}`,
-        }
-      });
+      const response = await this.hass.fetchWithAuth(url);
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
@@ -358,10 +354,9 @@ export class PrintSettingsPopup extends LitElement {
         cache_path,
         expected_size: this.selected_file.size
       });
-      const ensureResp = await fetch('/api/bambu_lab/ensure_cache_file', {
+      const ensureResp = await this.hass.fetchWithAuth('/api/bambu_lab/ensure_cache_file', {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${this.hass.auth.data.access_token}`,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({

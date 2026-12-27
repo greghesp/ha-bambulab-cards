@@ -537,6 +537,7 @@
         callService: async () => {},
         callWS: async () => ({}),
         auth: { data: { access_token: "fixture-token" } },
+        fetchWithAuth: (path, init) => fetch(path, init),
       };
 
       card.hass = hass;
