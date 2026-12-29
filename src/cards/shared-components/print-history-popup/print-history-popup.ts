@@ -185,9 +185,8 @@ export class PrintHistoryPopup extends LitElement {
       // Use the new print history API endpoint
       const url = `/api/bambu_lab/print_history`;
 
-      const response = await fetch(url, {
+      const response = await this._hass.fetchWithAuth(url, {
         headers: {
-          'Authorization': `Bearer ${this._hass.auth.data.access_token}`,
           'Content-Type': 'application/json',
         }
       });
@@ -235,9 +234,8 @@ export class PrintHistoryPopup extends LitElement {
     try {
       // Use the new videos API endpoint
       const url = `/api/bambu_lab/videos`;
-      const response = await fetch(url, {
+      const response = await this._hass.fetchWithAuth(url, {
         headers: {
-          'Authorization': `Bearer ${this._hass.auth.data.access_token}`,
           'Content-Type': 'application/json',
         }
       });
@@ -419,11 +417,7 @@ export class PrintHistoryPopup extends LitElement {
   async _loadThumbnail(file: FileCacheFile, cacheKey: string): Promise<string | null> {
     try {
       const url = `/api/bambu_lab/file_cache/${file.thumbnail_path}`;
-      const response = await fetch(url, {
-        headers: {
-          'Authorization': `Bearer ${this._hass.auth.data.access_token}`,
-        }
-      });
+      const response = await this._hass.fetchWithAuth(url);
 
       if (!response.ok) {
         console.error('Failed to fetch thumbnail:', response.status);
