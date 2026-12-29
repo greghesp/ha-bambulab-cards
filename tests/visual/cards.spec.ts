@@ -39,6 +39,38 @@ test("AMS Graphic card, light theme", async ({ page }) => {
   await expect(page.locator("#card")).toHaveScreenshot("ams-graphic-light.png");
 });
 
+test("Print History popup at full width", async ({ page }) => {
+  await openFixture(page, "card=ams-graphic&theme=light&width=720&print_history=on");
+  const popup = page.locator(".print-history-popup");
+  await expect(popup).toBeVisible();
+  await expect(popup.locator(".print-history-card")).toHaveCount(2);
+  await expect(page.locator("body")).toHaveScreenshot("print-history-popup-wide.png");
+});
+
+test("Print History popup at phone width", async ({ page }) => {
+  await openFixture(page, "card=ams-graphic&theme=light&width=720&print_history=on");
+  const popup = page.locator(".print-history-popup");
+  await expect(popup).toBeVisible();
+
+  // Phone width constrains the popup well below its 800px natural width
+  const controls = popup.locator(".print-history-controls");
+  await popup.evaluate((el) => (el.style.width = "360px"));
+  await expect
+    .poll(async () => controls.evaluate((el) => getComputedStyle(el).display))
+    .toBe("grid");
+
+  // Left column: combo box above search box, left aligned. Right column: size text above button, right aligned.
+  const combo = (await popup.locator(".printer-filter").boundingBox())!;
+  const search = (await popup.locator(".print-history-search").boundingBox())!;
+  const size = (await popup.locator(".print-history-cache-size > span").boundingBox())!;
+  const button = (await popup.locator(".print-history-clear-btn").boundingBox())!;
+  expect(search.y).toBeGreaterThan(combo.y);
+  const cacheSize = (await popup.locator(".print-history-cache-size").boundingBox())!;
+  expect(Math.abs(button.x + button.width - (cacheSize.x + cacheSize.width))).toBeLessThanOrEqual(1);
+
+  await expect(page.locator("body")).toHaveScreenshot("print-history-popup-narrow.png");
+});
+
 test("AMS Graphic card, dark theme", async ({ page }) => {
   await openFixture(page, "card=ams-graphic&theme=dark&width=720");
   await expect(page.locator("body")).toHaveClass("dark");

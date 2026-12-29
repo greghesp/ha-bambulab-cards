@@ -25,6 +25,7 @@ export default css`
     max-height: 70vh;
     min-height: 260px;
     width: 800px;
+    container: print-history-popup / inline-size;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     touch-action: manipulation;
@@ -48,9 +49,13 @@ export default css`
   .print-history-cache-size {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-end;
     gap: 8px;
     margin-left: auto;
+    flex-wrap: wrap;
+  }
+
+  .print-history-cache-size > span {
     white-space: nowrap;
   }
 
@@ -103,10 +108,38 @@ export default css`
 
   .print-history-controls {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     padding: 16px;
     border-bottom: 1px solid var(--divider-color, #e0e0e0);
     background: var(--ha-card-background, var(--card-background-color, white));
+  }
+
+  /* Two-column stacked controls when the popup itself is narrow */
+  @container print-history-popup (max-width: 550px) {
+    .print-history-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      align-items: start;
+    }
+
+    .print-history-filters {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .print-history-search {
+      margin-right: 0;
+    }
+
+    .print-history-cache-size {
+      margin-left: 0;
+      justify-content: flex-end;
+      align-content: start;
+    }
   }
 
   .print-history-btn {

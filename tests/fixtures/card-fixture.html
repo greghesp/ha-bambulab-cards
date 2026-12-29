@@ -536,6 +536,7 @@
         },
         callService: async () => {},
         callWS: async () => ({}),
+        connection: { subscribeEvents: async () => () => {} },
         auth: { data: { access_token: "fixture-token" } },
       };
 
@@ -546,6 +547,57 @@
         await card.updateComplete;
       };
       document.querySelector("#card").append(card);
+
+      if (params.get("print_history") === "on") {
+        // The print-history popup fetches its files from these endpoints
+        const files = [
+          { filename: "Benchy_0.2mm_PLA_X1C.3mf", printer_name: "panda_x1c", printer_model: "X1C", serial: "SERIAL_0" },
+          { filename: "Bracket_V2_PETG_H3C.3mf", printer_name: "panda_h3c", printer_model: "H3C", serial: "SERIAL_1" },
+          { filename: "Toy_Dragon_0.16mm_PLA_X1C.3mf", printer_name: "panda_x1c", printer_model: "X1C", serial: "SERIAL_0" },
+        ].map((file, index) => ({
+          filename: file.filename,
+          type: "3mf",
+          size: (index + 1) * 12 * 1024 * 1024,
+          size_human: `${(index + 1) * 12} MB`,
+          modified: "2026-12-01T10:00:00+00:00",
+          printer_serial: file.serial,
+          printer_name: file.printer_name,
+          printer_model: file.printer_model,
+          printer_device_id: "printer_x1c",
+          path: `fixture_${index}`,
+        }));
+        const respondJson = (body) => new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+        const nativeFetch = window.fetch;
+        window.fetch = (url, options) => {
+          if (url === "/api/bambu_lab/print_history") return Promise.resolve(respondJson({ files, total_size_bytes: 72 * 1024 * 1024 }));
+          if (url === "/api/bambu_lab/videos") return Promise.resolve(respondJson({ videos: [], total_size_bytes: 0 }));
+          return nativeFetch(url, options);
+        };
+
+        // The popup consumes hass through Lit context, which the cards provide.
+        const { ContextProvider, createContext } = await import("/node_modules/@lit/context/index.js");
+        const hassContext = createContext("hass");
+        customElements.define("fixture-hass-provider", class extends HTMLElement {
+          connectedCallback() {
+            new ContextProvider(this, { context: hassContext, initialValue: hass });
+          }
+        });
+        const provider = document.createElement("fixture-hass-provider");
+        const popup = document.createElement("print-history-popup");
+        popup.device_serial = "SERIAL_0";
+        popup.device_id = "printer_x1c";
+        provider.append(popup);
+        document.body.append(provider);
+        await provider.updateComplete;
+        await popup.updateComplete;
+        popup.show();
+        await popup.updateComplete;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        await popup.updateComplete;
+      }
 
       await card.updateComplete;
       await document.fonts?.ready;
