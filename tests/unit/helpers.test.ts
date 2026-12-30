@@ -3,6 +3,7 @@ import {
   formatMinutes,
   formatTimeRemaining,
   getContrastingTextColor,
+  getFormattedEntityState,
   rgbaToInt,
 } from "../../src/utils/helpers";
 
@@ -28,5 +29,43 @@ describe("color helpers", () => {
 
   it("packs RGBA values into the expected integer", () => {
     expect(rgbaToInt(1, 2, 3, 4)).toBe(0x04030201);
+  });
+});
+
+describe("formatted entity state", () => {
+  it("floors numeric states and appends the unit", () => {
+    const hass = {
+      states: {
+        "sensor.temp": {
+          state: "24.9",
+          attributes: { unit_of_measurement: "°C" },
+        },
+      },
+    };
+    expect(getFormattedEntityState(hass, "sensor.temp")).toBe("24°C");
+  });
+
+  it("returns a placeholder for unavailable, unknown, blank, or non-finite states", () => {
+    for (const state of ["unavailable", "unknown", "", "   ", "NaN", "Infinity"]) {
+      const hass = {
+        states: {
+          "sensor.temp": { state, attributes: { unit_of_measurement: "°C" } },
+        },
+      };
+      expect(getFormattedEntityState(hass, "sensor.temp")).toBe("--");
+    }
+    const nullState = {
+      states: { "sensor.temp": { state: null, attributes: {} } },
+    };
+    expect(getFormattedEntityState(nullState, "sensor.temp")).toBe("--");
+    expect(getFormattedEntityState({ states: {} }, "sensor.missing")).toBe("--");
+    expect(getFormattedEntityState({}, "sensor.missing")).toBe("--");
+  });
+
+  it("does not append undefined when a state has no unit or attributes", () => {
+    const hass = { states: { "sensor.count": { state: "7", attributes: {} } } };
+    expect(getFormattedEntityState(hass, "sensor.count")).toBe("7");
+    const noAttributes = { states: { "sensor.count": { state: "7" } } };
+    expect(getFormattedEntityState(noAttributes, "sensor.count")).toBe("7");
   });
 });

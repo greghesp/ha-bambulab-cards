@@ -179,9 +179,19 @@ export function getLocalizedEntityState(hass, entity: Entity) {
 }
 
 export function getFormattedEntityState(hass, entity_id) {
-  const value = Math.floor(hass.states[entity_id].state);
-  const unit = hass.states[entity_id].attributes.unit_of_measurement;
-  return `${value}${unit}`;
+  const state = hass?.states?.[entity_id];
+  const raw = state?.state;
+  const value = Number(raw);
+  if (
+    !state ||
+    raw == null ||
+    String(raw).trim() === "" ||
+    !Number.isFinite(value)
+  ) {
+    return "--";
+  }
+  const unit = state.attributes?.unit_of_measurement ?? "";
+  return `${Math.floor(value)}${unit}`;
 }
 
 export function getEntityState(hass, entity: Entity) {
