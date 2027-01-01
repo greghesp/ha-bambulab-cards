@@ -143,7 +143,7 @@ describe("history cache downloads", () => {
     expect(popup._downloadProgress.get(`${type}:${file.path}`)).toBe(75);
     listener({ status: "complete" });
 
-    await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(refresh).toHaveBeenCalledWith(false));
     await vi.waitFor(() => expect(popup._pendingDownloads.size).toBe(0));
     const refreshedFiles = type === "print" ? popup._allFiles : popup._allTimelapseFiles;
     expect(refreshedFiles[0].path_exists).toBe(true);
@@ -170,6 +170,31 @@ describe("history cache downloads", () => {
     expect(unsubscribe).toHaveBeenCalledOnce();
     expect(type === "print" ? popup._error : popup._timelapseError).toBe("download failed");
   });
+
+  it.each([
+    ["_refreshFiles", "_loading", { files: [] }],
+    ["_refreshTimelapseFiles", "_timelapseLoading", { videos: [] }],
+  ] as const)(
+    "keeps the popup expanded during a silent %s",
+    async (refreshMethod, loadingProperty, body) => {
+      let resolveFetch: (response: Response) => void;
+      const response = new Promise<Response>((resolve) => {
+        resolveFetch = resolve;
+      });
+      const popup = new PrintHistoryPopup() as any;
+      popup._hass = {
+        devices: {},
+        fetchWithAuth: vi.fn(() => response),
+      };
+
+      const refresh = popup[refreshMethod](false);
+
+      expect(popup[loadingProperty]).toBe(false);
+      resolveFetch!(new Response(JSON.stringify(body)));
+      await refresh;
+      expect(popup[loadingProperty]).toBe(false);
+    }
+  );
 
   it.each(["hide", "disconnectedCallback"] as const)(
     "unsubscribes and cancels local state on %s",
@@ -220,6 +245,47 @@ describe("history cache downloads", () => {
     expect(thumbnail?.getAttribute("src")).toBe("blob:timelapse-thumbnail");
     popup.remove();
   });
+
+  it.each([
+    ["print", 0, "_files", "Delete print"],
+    ["timelapse", 1, "_timelapseFiles", "Delete timelapse"],
+  ] as const)(
+    "only renders a %s delete button for a cached file",
+    async (_type, activeTab, collection, ariaLabel) => {
+      const popup = new PrintHistoryPopup() as any;
+      popup._hass = {
+        devices: {},
+        connection: {
+          subscribeEvents: vi.fn(async () => vi.fn()),
+        },
+      };
+      popup._show = true;
+      popup._activeTab = activeTab;
+      popup[collection] = [
+        {
+          ...file,
+          path: `${file.path}.cached`,
+          filename: "cached.gcode.3mf",
+          path_exists: true,
+        },
+        {
+          ...file,
+          path: `${file.path}.remote`,
+          filename: "remote.gcode.3mf",
+          path_exists: false,
+        },
+      ];
+      document.body.appendChild(popup);
+
+      await popup.updateComplete;
+
+      const deleteButtons = popup.renderRoot.querySelectorAll(
+        `.print-history-delete-btn[aria-label="${ariaLabel}"]`
+      );
+      expect(deleteButtons).toHaveLength(1);
+      popup.remove();
+    }
+  );
 
   it("uses reprint readiness separately from local cache state", () => {
     const popup = new PrintHistoryPopup() as any;

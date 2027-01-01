@@ -231,8 +231,8 @@ export class PrintHistoryPopup extends LitElement {
     });
   }
 
-  async _refreshFiles() {
-    this._loading = true;
+  async _refreshFiles(showLoading = true) {
+    if (showLoading) this._loading = true;
     this._error = null;
     this.requestUpdate();
 
@@ -279,12 +279,12 @@ export class PrintHistoryPopup extends LitElement {
     
     this.#updatePrinterOptions();
 
-    this._loading = false;
+    if (showLoading) this._loading = false;
     this.requestUpdate();
   }
 
-  async _refreshTimelapseFiles() {
-    this._timelapseLoading = true;
+  async _refreshTimelapseFiles(showLoading = true) {
+    if (showLoading) this._timelapseLoading = true;
     this._timelapseError = null;
     try {
       // Use the new videos API endpoint
@@ -315,7 +315,7 @@ export class PrintHistoryPopup extends LitElement {
     } catch (error) {
       this._timelapseError = error instanceof Error ? error.message : String(error);
     } finally {
-      this._timelapseLoading = false;
+      if (showLoading) this._timelapseLoading = false;
       this.#updatePrinterOptions();
       this.requestUpdate();
     }
@@ -354,9 +354,9 @@ export class PrintHistoryPopup extends LitElement {
       }
 
       if (isTimelapse) {
-        await this._refreshTimelapseFiles();
+        await this._refreshTimelapseFiles(false);
       } else {
-        await this._refreshFiles();
+        await this._refreshFiles(false);
       }
     } catch (error) {
       console.error('[FileCachePopup] Failed to delete cached file:', error);
@@ -419,10 +419,10 @@ export class PrintHistoryPopup extends LitElement {
       ));
 
       if (fileType === "all" || fileType === "prints") {
-        await this._refreshFiles();
+        await this._refreshFiles(false);
       }
       if (fileType === "all" || fileType === "timelapse") {
-        await this._refreshTimelapseFiles();
+        await this._refreshTimelapseFiles(false);
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -551,9 +551,9 @@ export class PrintHistoryPopup extends LitElement {
     operation: CacheDownloadOperation
   ) {
     if (type === "print") {
-      await this._refreshFiles();
+      await this._refreshFiles(false);
     } else {
-      await this._refreshTimelapseFiles();
+      await this._refreshTimelapseFiles(false);
     }
     if (!operation.cancelled && this._downloadOperations.get(key) === operation) {
       this.#finishDownload(key, operation);
@@ -826,14 +826,16 @@ export class PrintHistoryPopup extends LitElement {
                         </div>`;
                     }
                   })()}
-                  <button
-                    class="print-history-delete-btn"
-                    title=${this._deletingFiles.has(file.path) ? 'Deleting' : 'Delete'}
-                    aria-label=${this._deletingFiles.has(file.path) ? 'Deleting print' : 'Delete print'}
-                    @click=${() => this.#deleteFile(file)}
-                    ?disabled=${this._deletingFiles.has(file.path)}>
-                    <ha-icon icon="mdi:delete"></ha-icon>
-                  </button>
+                  ${file.path_exists ? html`
+                    <button
+                      class="print-history-delete-btn"
+                      title=${this._deletingFiles.has(file.path) ? 'Deleting' : 'Delete'}
+                      aria-label=${this._deletingFiles.has(file.path) ? 'Deleting print' : 'Delete print'}
+                      @click=${() => this.#deleteFile(file)}
+                      ?disabled=${this._deletingFiles.has(file.path)}>
+                      <ha-icon icon="mdi:delete"></ha-icon>
+                    </button>
+                  ` : nothing}
               </div>
               <div class="print-history-info">
                 <div class="print-history-content">
@@ -942,15 +944,17 @@ export class PrintHistoryPopup extends LitElement {
                       @click=${() => this.#downloadTimelapse(file)}>
                       <ha-icon icon=${isDownloading ? "mdi:progress-download" : "mdi:download"}></ha-icon>
                     </button>
-                    <button
-                      class="print-history-delete-btn"
-                      type="button"
-                      title=${this._deletingFiles.has(file.path) ? 'Deleting' : 'Delete timelapse'}
-                      aria-label=${this._deletingFiles.has(file.path) ? 'Deleting timelapse' : 'Delete timelapse'}
-                      ?disabled=${this._deletingFiles.has(file.path)}
-                      @click=${() => this.#deleteFile(file)}>
-                      <ha-icon icon="mdi:delete"></ha-icon>
-                    </button>
+                    ${file.path_exists ? html`
+                      <button
+                        class="print-history-delete-btn"
+                        type="button"
+                        title=${this._deletingFiles.has(file.path) ? 'Deleting' : 'Delete timelapse'}
+                        aria-label=${this._deletingFiles.has(file.path) ? 'Deleting timelapse' : 'Delete timelapse'}
+                        ?disabled=${this._deletingFiles.has(file.path)}
+                        @click=${() => this.#deleteFile(file)}>
+                        <ha-icon icon="mdi:delete"></ha-icon>
+                      </button>
+                    ` : nothing}
                   </div>
                   <div class="timelapse-info">
                     ${file.printer_name ? html`<span class="timelapse-printer-name">${file.printer_name}</span>` : nothing}
