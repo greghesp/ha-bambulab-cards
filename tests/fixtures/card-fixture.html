@@ -566,6 +566,7 @@
           printer_model: file.printer_model,
           printer_device_id: "printer_x1c",
           path: `fixture_${index}`,
+          path_exists: true,
         }));
         const respondJson = (body) => new Response(JSON.stringify(body), {
           status: 200,
