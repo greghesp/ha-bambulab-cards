@@ -29,19 +29,27 @@ export interface FileCacheFile {
   printer_name: string;
   printer_serial: string;
   path: string;
+  path_exists: boolean;
   remote_path: string;
   printer_model: string;
   printer_device_id: string;
-  cached?: boolean;
+  reprint_ready?: boolean;
   available_on?: FileLocation[];
   locations?: FileLocation[];
-  slice_info?: Record<string, unknown>[];
+  slice_info_path?: string | null;
+  slice_info_path_exists: boolean;
 }
 
 interface PrinterOption {
   serial: string;
   name: string;
   device_id: string;
+}
+
+interface CacheDownloadOperation {
+  cancelled: boolean;
+  terminal: boolean;
+  unsubscribe: (() => void) | null;
 }
 
 @customElement("print-history-popup")
@@ -75,8 +83,8 @@ export class PrintHistoryPopup extends LitElement {
   @state() private _clearingCache: boolean = false;
   private _pendingCacheClearDeviceIds: string[] = [];
   @state() private _pendingDownloads = new Set<string>();
-  @state() private _completedDownloads = new Set<string>();
-  @state() private _observedDownloads = new Set<string>();
+  @state() private _downloadProgress = new Map<string, number>();
+  private _downloadOperations = new Map<string, CacheDownloadOperation>();
 
   private _allPrinters = new Set<string>();
   private _compatiblePrinters = new Set<string>();
@@ -88,9 +96,6 @@ export class PrintHistoryPopup extends LitElement {
 
   private _thumbnailUrls = new Map<string, string | null>();
   private _thumbnailLoading: Map<string, Promise<string | null>> = new Map();
-  private _metadataObserver: IntersectionObserver | null = null;
-  private _metadataObservedElements = new WeakSet<Element>();
-  private _metadataDownloads = new Set<string>();
 
   static styles = styles;
 
@@ -127,8 +132,8 @@ export class PrintHistoryPopup extends LitElement {
   }
 
   disconnectedCallback() {
+    this.#cancelDownloads();
     super.disconnectedCallback();
-    this._metadataObserver?.disconnect();
     document.body.style.overflow = '';
   }
 
@@ -136,7 +141,6 @@ export class PrintHistoryPopup extends LitElement {
     if (changedProperties.has("device_serial")) {
       this._updateContent();
     }
-    this.#observeMissingMetadata();
   }
 
   show() {
@@ -147,6 +151,7 @@ export class PrintHistoryPopup extends LitElement {
   }
 
   hide() {
+    this.#cancelDownloads();
     this._show = false;
     this.#closeTimelapse();
     document.body.style.overflow = '';
@@ -444,75 +449,41 @@ export class PrintHistoryPopup extends LitElement {
   }
 
   #isTimelapseCached(file: FileCacheFile): boolean {
-    const key = this.#downloadKey(file, "timelapse");
-    if (file.cached !== false || this._completedDownloads.has(key)) return true;
-    const progress = this.#getDownloadProgress(file, "timelapse");
-    if (this._pendingDownloads.has(key) && progress !== null && progress < 100) {
-      this._observedDownloads = new Set(this._observedDownloads).add(key);
-    }
-    if (this._pendingDownloads.has(key) &&
-      this._observedDownloads.has(key) &&
-      progress === 100) {
-      this._completedDownloads = new Set(this._completedDownloads).add(key);
-      this._pendingDownloads.delete(key);
-      return true;
-    }
-    return false;
+    return file.path_exists;
   }
 
   #getDownloadProgress(file: FileCacheFile, type: "print" | "timelapse"): number | null {
-    const keys = type === "print"
-      ? ["model_download_percentage"]
-      : ["timelapse_download_percentage", "video_download_percentage"];
-    const entities = helpers.getBambuDeviceEntities(
-      this._hass,
-      file.printer_device_id,
-      keys
-    );
-
-    for (const key of keys) {
-      const entity = entities[key];
-      const state = entity ? this._hass.states[entity.entity_id]?.state : undefined;
-      if (state == null || state === "unavailable" || state === "unknown") continue;
-      const value = Number(state);
-      if (!Number.isNaN(value)) return Math.max(0, Math.min(100, value));
-    }
-
-    return null;
+    return this._downloadProgress.get(this.#downloadKey(file, type)) ?? null;
   }
 
   #isDownloadInProgress(file: FileCacheFile, type: "print" | "timelapse"): boolean {
     const key = this.#downloadKey(file, type);
-    return this._pendingDownloads.has(key) && !this._completedDownloads.has(key);
+    return this._pendingDownloads.has(key);
   }
 
   _isPrintFileReady(file: FileCacheFile): boolean {
-    if (PrintHistoryPopup.isFileOnPrinter(file, this.device_serial)) return true;
-    if (file.cached !== false) return true;
-    const key = this.#downloadKey(file, "print");
-    if (this._completedDownloads.has(key)) return true;
-    if (!this._pendingDownloads.has(key)) return false;
-
-    const progress = this.#getDownloadProgress(file, "print");
-    if (progress !== null && progress < 100) {
-      this._observedDownloads = new Set(this._observedDownloads).add(key);
-    }
-    if (progress === 100 && this._observedDownloads.has(key)) {
-      this._completedDownloads = new Set(this._completedDownloads).add(key);
-      this._pendingDownloads.delete(key);
-      return true;
-    }
-    return false;
+    return Boolean(
+      file.slice_info_path &&
+      file.slice_info_path_exists &&
+      file.reprint_ready === true &&
+      (file.printer_serial === this.device_serial || file.path_exists)
+    );
   }
 
   async _requestFileDownload(file: FileCacheFile, type: "print" | "timelapse") {
     const key = this.#downloadKey(file, type);
     if (this._pendingDownloads.has(key)) return;
 
+    const operation: CacheDownloadOperation = {
+      cancelled: false,
+      terminal: false,
+      unsubscribe: null,
+    };
+    this._downloadOperations.set(key, operation);
     this._pendingDownloads = new Set(this._pendingDownloads).add(key);
-    const observedDownloads = new Set(this._observedDownloads);
-    observedDownloads.delete(key);
-    this._observedDownloads = observedDownloads;
+    const progress = new Map(this._downloadProgress);
+    progress.delete(key);
+    this._downloadProgress = progress;
     if (type === "timelapse") {
       this._timelapseError = null;
     } else {
@@ -521,98 +492,112 @@ export class PrintHistoryPopup extends LitElement {
     this.requestUpdate();
 
     try {
-      const result = await this._hass.callService(
-        "bambu_lab",
-        type === "print" ? "download_model_to_cache" : "download_timelapse_to_cache",
-        {
-          device_id: file.printer_device_id,
-          path: file.remote_path,
-        },
-        undefined,
-        true
-      );
-      if (result?.response?.completed === true) {
-        this._completedDownloads = new Set(this._completedDownloads).add(key);
-        const pendingDownloads = new Set(this._pendingDownloads);
-        pendingDownloads.delete(key);
-        this._pendingDownloads = pendingDownloads;
-        const observedDownloads = new Set(this._observedDownloads);
-        observedDownloads.delete(key);
-        this._observedDownloads = observedDownloads;
-      }
-    } catch (error) {
-      const pendingDownloads = new Set(this._pendingDownloads);
-      pendingDownloads.delete(key);
-      this._pendingDownloads = pendingDownloads;
-      const observedDownloads = new Set(this._observedDownloads);
-      observedDownloads.delete(key);
-      this._observedDownloads = observedDownloads;
-      const message = error instanceof Error ? error.message : String(error);
-      if (type === "timelapse") {
-        this._timelapseError = message;
-      } else {
-        this._error = message;
-      }
-    }
-  }
-
-  #observeMissingMetadata() {
-    if (typeof IntersectionObserver === "undefined") return;
-
-    if (!this._metadataObserver) {
-      this._metadataObserver = new IntersectionObserver(entries => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
-          const element = entry.target as HTMLElement;
-          const path = element.dataset.filePath;
-          const type = element.dataset.fileType;
-          const file = type === "timelapse"
-            ? this._timelapseFiles.find(item => item.path === path)
-            : this._files.find(item => item.path === path);
-          if (file && !file.thumbnail_path) {
-            void this._requestMissingMetadata(file, type === "timelapse" ? "timelapse" : "print");
+      operation.unsubscribe = await this._hass.connection.subscribeMessage(
+        (event) => {
+          if (operation.cancelled || operation.terminal ||
+            this._downloadOperations.get(key) !== operation) {
+            return;
           }
-          this._metadataObserver?.unobserve(element);
-        }
-      }, { rootMargin: "100px" });
-    }
 
-    for (const element of this.renderRoot.querySelectorAll<HTMLElement>("[data-file-path]")) {
-      if (this._metadataObservedElements.has(element)) continue;
-      this._metadataObservedElements.add(element);
-      this._metadataObserver.observe(element);
+          if (event?.status === "progress") {
+            const value = Number(event.progress);
+            if (Number.isFinite(value)) {
+              this._downloadProgress = new Map(this._downloadProgress).set(key, value);
+              this.requestUpdate();
+            }
+            return;
+          }
+
+          if (event?.status === "complete") {
+            operation.terminal = true;
+            this.#unsubscribeDownload(operation);
+            void this.#completeDownload(type, key, operation);
+            return;
+          }
+
+          if (event?.status === "error") {
+            operation.terminal = true;
+            this.#unsubscribeDownload(operation);
+            this.#failDownload(type, key, operation, event.message);
+          }
+        },
+        {
+          type: type === "print"
+            ? "bambu_lab/download_model_to_cache"
+            : "bambu_lab/download_timelapse_to_cache",
+          serial: file.printer_serial,
+          path: file.remote_path,
+        }
+      );
+
+      if (operation.cancelled || operation.terminal) {
+        this.#unsubscribeDownload(operation);
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.#failDownload(type, key, operation, message);
     }
   }
 
-  async _requestMissingMetadata(file: FileCacheFile, type: "print" | "timelapse") {
-    const key = `${type}:${file.path}`;
-    if (this._metadataDownloads.has(key) || file.thumbnail_path) return;
-    this._metadataDownloads.add(key);
+  #unsubscribeDownload(operation: CacheDownloadOperation) {
+    const unsubscribe = operation.unsubscribe;
+    operation.unsubscribe = null;
+    unsubscribe?.();
+  }
 
-    try {
-      await this._hass.callService(
-        "bambu_lab",
-        type === "print" ? "download_model_to_cache" : "download_timelapse_to_cache",
-        {
-          device_id: file.printer_device_id,
-          path: file.remote_path,
-          ...(type === "print" ? { metadata_only: true } : { thumbnail_only: true }),
-        }
-      );
-      if (type === "print") {
-        await this._refreshFiles();
-      } else {
-        await this._refreshTimelapseFiles();
-      }
-    } catch (error) {
-      this._metadataDownloads.delete(key);
-      const message = error instanceof Error ? error.message : String(error);
-      if (type === "print") {
-        this._error = message;
-      } else {
-        this._timelapseError = message;
-      }
+  async #completeDownload(
+    type: "print" | "timelapse",
+    key: string,
+    operation: CacheDownloadOperation
+  ) {
+    if (type === "print") {
+      await this._refreshFiles();
+    } else {
+      await this._refreshTimelapseFiles();
     }
+    if (!operation.cancelled && this._downloadOperations.get(key) === operation) {
+      this.#finishDownload(key, operation);
+    }
+  }
+
+  #failDownload(
+    type: "print" | "timelapse",
+    key: string,
+    operation: CacheDownloadOperation,
+    message: unknown
+  ) {
+    if (operation.cancelled || this._downloadOperations.get(key) !== operation) return;
+
+    const error = typeof message === "string" ? message : String(message);
+    if (type === "timelapse") {
+      this._timelapseError = error;
+    } else {
+      this._error = error;
+    }
+    this.#finishDownload(key, operation);
+  }
+
+  #finishDownload(key: string, operation: CacheDownloadOperation) {
+    operation.terminal = true;
+    this.#unsubscribeDownload(operation);
+    this._downloadOperations.delete(key);
+    const pending = new Set(this._pendingDownloads);
+    pending.delete(key);
+    this._pendingDownloads = pending;
+    const progress = new Map(this._downloadProgress);
+    progress.delete(key);
+    this._downloadProgress = progress;
+  }
+
+  #cancelDownloads() {
+    for (const operation of this._downloadOperations.values()) {
+      operation.cancelled = true;
+      operation.terminal = true;
+      this.#unsubscribeDownload(operation);
+    }
+    this._downloadOperations.clear();
+    this._pendingDownloads = new Set();
+    this._downloadProgress = new Map();
   }
 
   _getThumbnailUrl(file: FileCacheFile) {
@@ -825,9 +810,7 @@ export class PrintHistoryPopup extends LitElement {
         <div class="print-history-grid">
           ${filteredFiles.map(file => html`
             <div
-              class="print-history-card"
-              data-file-path=${file.path}
-              data-file-type="print">
+              class="print-history-card">
                 <div class="print-history-thumbnail">
                   ${(() => {
                     const cacheKey = file.thumbnail_path ?? "";
@@ -861,15 +844,18 @@ export class PrintHistoryPopup extends LitElement {
                   </div>
                 </div>
                 
-                ${!PrintHistoryPopup.isFileOnPrinter(file, this.device_serial) &&
-                  !this._isPrintFileReady(file) ? html`
+                ${!file.slice_info_path_exists ||
+                  !file.reprint_ready ||
+                  file.printer_serial !== this.device_serial && !file.path_exists ? html`
                   <button
                     class="print-history-print-btn"
                     type="button"
                     @click=${() => this._requestFileDownload(file, "print")}
                     ?disabled=${this.#isDownloadInProgress(file, "print")}>
                     <ha-icon icon="mdi:download"></ha-icon>
-                    ${this.#isDownloadInProgress(file, "print") ? "Caching..." : "Cache Model"}
+                    ${this.#isDownloadInProgress(file, "print")
+                      ? `Caching ${Math.round(this.#getDownloadProgress(file, "print") ?? 0)}%`
+                      : "Cache Model"}
                   </button>
                 ` : html`
                   <button
@@ -930,47 +916,23 @@ export class PrintHistoryPopup extends LitElement {
               return html`
                 <div
                   class="print-history-card"
-                  style="position:relative;"
-                  data-file-path=${file.path}
-                  data-file-type="timelapse">
+                  style="position:relative;">
                   <div class="print-history-thumbnail" style="position:relative;">
-                    ${!isCached
-                      ? html`
-                          <div class="print-history-placeholder" style="cursor:pointer;" @click=${() => this.#openTimelapse(file)}>
-                            ${this._getFileIcon(file.type)}
-                            ${isDownloading ? html`<span style="position:absolute;bottom:8px;">Downloading ${Math.round(downloadProgress ?? 0)}%</span>` : nothing}
-                          </div>
-                        `
-                      : isAvi
-                      ? html`
-                          ${(() => {
-                            const cacheKey = file.thumbnail_path ?? "";
-                            const thumbnailUrl = this._thumbnailUrls.get(cacheKey);
-                            if (thumbnailUrl) {
-                              return html`<img src="${thumbnailUrl}" alt="${file.filename}">`;
-                            } else {
-                              this._getThumbnailUrl(file); // Start loading
-                              return html`<div class="print-history-placeholder">${this._getFileIcon(file.type)}</div>`;
-                            }
-                          })()}
-                        `
-                      : isOpen
-                        ? this._openTimelapseVideoUrl
-                          ? html`<video controls width="100%" src="${this._openTimelapseVideoUrl}" style="border-radius:8px;max-width:100%;max-height:210px;background:#000;"></video>`
-                          : html`<div class="print-history-loading">Loading video...</div>`
-                        : html`
-                            ${(() => {
-                              const cacheKey = file.thumbnail_path ?? "";
-                              const thumbnailUrl = this._thumbnailUrls.get(cacheKey);
-                              if (thumbnailUrl) {
-                                return html`<img src="${thumbnailUrl}" alt="${file.filename}" style="cursor:pointer;" @click=${() => this.#openTimelapse(file)} @error=${(e) => e.target.style.display = 'none'}>`;
-                              } else {
-                                this._getThumbnailUrl(file); // Start loading
-                                return html`<div class="print-history-placeholder" style="cursor:pointer;" @click=${() => this.#openTimelapse(file)}>${this._getFileIcon(file.type)}</div>`;
-                              }
-                            })()}
-                          `
+                    ${isCached && !isAvi && isOpen
+                      ? this._openTimelapseVideoUrl
+                        ? html`<video controls width="100%" src="${this._openTimelapseVideoUrl}" style="border-radius:8px;max-width:100%;max-height:210px;background:#000;"></video>`
+                        : html`<div class="print-history-loading">Loading video...</div>`
+                      : (() => {
+                          const cacheKey = file.thumbnail_path ?? "";
+                          const thumbnailUrl = this._thumbnailUrls.get(cacheKey);
+                          if (thumbnailUrl) {
+                            return html`<img src="${thumbnailUrl}" alt="${file.filename}" style="cursor:pointer;" @click=${() => this.#openTimelapse(file)} @error=${(e) => e.target.style.display = 'none'}>`;
+                          }
+                          this._getThumbnailUrl(file);
+                          return html`<div class="print-history-placeholder" style="cursor:pointer;" @click=${() => this.#openTimelapse(file)}>${this._getFileIcon(file.type)}</div>`;
+                        })()
                     }
+                    ${isDownloading ? html`<span style="position:absolute;bottom:8px;left:8px;">Downloading ${Math.round(downloadProgress ?? 0)}%</span>` : nothing}
                     <button
                       class="timelapse-download-btn"
                       type="button"

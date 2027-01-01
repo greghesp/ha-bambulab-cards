@@ -10,8 +10,10 @@
     "test:unit": "vitest run",
     "test:visual": "playwright test",
     "test:visual:update": "playwright test --update-snapshots",
+    "test:visual:forceupdate": "playwright test --update-snapshots=all",
     "test:visual:serve": "npm run build && node tests/fixture-server.mjs",
     "test": "npm run test:unit && npm run test:visual",
+    "tests": "npm run test:unit && npm run test:visual",
     "format": "prettier --write ."
   },
   "author": "Greg Hesp",

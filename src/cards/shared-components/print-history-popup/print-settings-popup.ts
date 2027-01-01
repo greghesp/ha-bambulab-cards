@@ -17,8 +17,9 @@ interface FileCacheFile {
   printer_name: string;
   printer_serial: string;
   path: string;
+  remote_path: string;
   printer_model: string;
-  slice_info?: Record<string, unknown>[];
+  slice_info_path?: string | null;
 }
 
 interface PrintSettings {
@@ -298,15 +299,11 @@ export class PrintSettingsPopup extends LitElement {
     this._sliceInfo = null;
     this._sliceInfoError = null;
     this._sliceInfoLoading = true;
-    if (this.selected_file.slice_info) {
-      this._sliceInfo = this.selected_file.slice_info;
+    if (!this.selected_file.slice_info_path) {
       this._sliceInfoLoading = false;
-      this._autoSelectAmsMapping();
       return;
     }
-    // Use the original file path and replace .3mf extension with .slice_info.config
-    const configPath = this.selected_file!.path.slice(0, -4) + '.slice_info.config';
-    const url = `/api/bambu_lab/file_cache/${configPath}`;
+    const url = `/api/bambu_lab/file_cache/${this.selected_file.slice_info_path}`;
     try {
       const response = await this.hass.fetchWithAuth(url);
       if (!response.ok) {
@@ -354,7 +351,7 @@ export class PrintSettingsPopup extends LitElement {
       const cache_filename = cache_path.substring(cache_path.lastIndexOf('/') + 1);
       const size_match = cache_filename.match(/^(\d+)-/);
       const expected_size = size_match ? Number(size_match[1]) : this.selected_file.size;
-      const remote_path = `/cache/${size_match
+      let remote_path = `/cache/${size_match
         ? cache_filename.substring(size_match[0].length)
         : cache_filename}`;
       let filepath = this.file_on_target

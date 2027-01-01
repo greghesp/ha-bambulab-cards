@@ -38,8 +38,11 @@ describe("print history file availability", () => {
     printer_name: "source",
     printer_serial: "SOURCE",
     path: "SOURCE/prints/model.gcode.3mf",
+    path_exists: true,
+    remote_path: "/prints/model.gcode.3mf",
     printer_model: "X1C",
     printer_device_id: "source-device",
+    slice_info_path_exists: true,
   };
 
   it("uses the recorded path for a reprint on the source printer", () => {
@@ -47,10 +50,6 @@ describe("print history file availability", () => {
       path: "SOURCE/prints/model.gcode.3mf",
       size: 1234,
     });
-  });
-
-  it("removes the listing serial prefix from service paths", () => {
-    expect(PrintHistoryPopup.getPrinterPath(file)).toBe("/prints/model.gcode.3mf");
   });
 
   it("only accepts a compatible printer location with matching filename and size", () => {
@@ -81,63 +80,186 @@ describe("history cache downloads", () => {
     printer_name: "source",
     printer_serial: "SOURCE",
     path: "SOURCE/prints/model.gcode.3mf",
+    path_exists: true,
+    remote_path: "/prints/model.gcode.3mf",
     printer_model: "X1C",
     printer_device_id: "source-device",
+    slice_info_path_exists: true,
   } satisfies FileCacheFile;
 
   it.each([
-    ["print", "download_model_to_cache"],
-    ["timelapse", "download_timelapse_to_cache"],
-  ] as const)("uses the dedicated %s cache service", async (type, service) => {
-    const callService = vi.fn(async () => ({}));
+    ["print", "bambu_lab/download_model_to_cache"],
+    ["timelapse", "bambu_lab/download_timelapse_to_cache"],
+  ] as const)("subscribes to the %s cache command and waits for terminal events", async (type, command) => {
+    const unsubscribe = vi.fn();
+    const subscribeMessage = vi.fn(async () => unsubscribe);
     const popup = new PrintHistoryPopup() as any;
-    popup._hass = { callService, entities: {}, states: {} };
+    popup._hass = { connection: { subscribeMessage } };
 
     await popup._requestFileDownload(file, type);
 
-    expect(callService).toHaveBeenCalledWith(
-      "bambu_lab",
-      service,
+    expect(subscribeMessage).toHaveBeenCalledWith(
+      expect.any(Function),
       {
-        device_id: "source-device",
+        type: command,
+        serial: "SOURCE",
         path: "/prints/model.gcode.3mf",
-      },
-      undefined,
-      true
+      }
     );
-  });
-
-  it("treats an existing cached model as ready for cross-printer reprint", () => {
-    const popup = new PrintHistoryPopup() as any;
-    popup.device_serial = "TARGET";
-
-    expect(popup._isPrintFileReady({ ...file, cached: true })).toBe(true);
-    expect(popup._isPrintFileReady({ ...file, cached: false })).toBe(false);
+    expect(popup._pendingDownloads.has(`${type}:${file.path}`)).toBe(true);
+    expect(unsubscribe).not.toHaveBeenCalled();
   });
 
   it.each([
-    ["print", "download_model_to_cache", { metadata_only: true }],
-    ["timelapse", "download_timelapse_to_cache", { thumbnail_only: true }],
-  ] as const)("requests only missing %s metadata", async (type, service, flag) => {
-    const callService = vi.fn(async () => ({}));
-    const fetchWithAuth = vi.fn(async () =>
-      new Response(JSON.stringify(type === "print" ? { files: [] } : { videos: [] }))
-    );
+    ["print", "files", "_refreshFiles"],
+    ["timelapse", "videos", "_refreshTimelapseFiles"],
+  ] as const)("refreshes %s history and uses path_exists after completion", async (type, collection, refreshMethod) => {
+    let listener;
+    const unsubscribe = vi.fn();
+    const subscribeMessage = vi.fn(async (callback) => {
+      listener = callback;
+      return unsubscribe;
+    });
+    const refreshedFile = { ...file, path_exists: true };
+    const fetchWithAuth = vi.fn(async () => new Response(JSON.stringify({
+      [collection]: [refreshedFile],
+      total_size_bytes: refreshedFile.size,
+    })));
     const popup = new PrintHistoryPopup() as any;
-    popup._hass = { callService, fetchWithAuth, entities: {}, states: {}, devices: {} };
+    popup._selectedPrinter = "all";
+    popup._hass = {
+      connection: { subscribeMessage },
+      fetchWithAuth,
+      devices: {},
+    };
+    const refresh = vi.spyOn(popup, refreshMethod);
+    const requestUpdate = vi.spyOn(popup, "requestUpdate");
 
-    await popup._requestMissingMetadata(file, type);
+    await popup._requestFileDownload({ ...file, path_exists: false }, type);
+    listener({ status: "progress", progress: 42 });
+    expect(popup._downloadProgress.get(`${type}:${file.path}`)).toBe(42);
+    expect(requestUpdate).toHaveBeenCalled();
+    listener({ status: "progress", progress: 75 });
+    expect(popup._downloadProgress.get(`${type}:${file.path}`)).toBe(75);
+    listener({ status: "complete" });
 
-    expect(callService).toHaveBeenCalledWith(
-      "bambu_lab",
-      service,
-      {
-        device_id: "source-device",
-        path: "/prints/model.gcode.3mf",
-        ...flag,
-      }
-    );
+    await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(popup._pendingDownloads.size).toBe(0));
+    const refreshedFiles = type === "print" ? popup._allFiles : popup._allTimelapseFiles;
+    expect(refreshedFiles[0].path_exists).toBe(true);
+    expect(unsubscribe).toHaveBeenCalledOnce();
   });
+
+  it.each(["print", "timelapse"] as const)("restores %s controls and reports errors", async (type) => {
+    let listener;
+    const unsubscribe = vi.fn();
+    const popup = new PrintHistoryPopup() as any;
+    popup._hass = {
+      connection: {
+        subscribeMessage: vi.fn(async (callback) => {
+          listener = callback;
+          return unsubscribe;
+        }),
+      },
+    };
+
+    await popup._requestFileDownload(file, type);
+    listener({ status: "error", message: "download failed" });
+
+    expect(popup._pendingDownloads.size).toBe(0);
+    expect(unsubscribe).toHaveBeenCalledOnce();
+    expect(type === "print" ? popup._error : popup._timelapseError).toBe("download failed");
+  });
+
+  it.each(["hide", "disconnectedCallback"] as const)(
+    "unsubscribes and cancels local state on %s",
+    async (lifecycleMethod) => {
+      const unsubscribe = vi.fn();
+      const popup = new PrintHistoryPopup() as any;
+      popup._hass = {
+        connection: {
+          subscribeMessage: vi.fn(async () => unsubscribe),
+        },
+      };
+
+      await popup._requestFileDownload(file, "print");
+      popup[lifecycleMethod]();
+
+      expect(unsubscribe).toHaveBeenCalledOnce();
+      expect(popup._pendingDownloads.size).toBe(0);
+      expect(popup._downloadOperations.size).toBe(0);
+    }
+  );
+
+  it("renders an available timelapse thumbnail before the video is cached", async () => {
+    const popup = new PrintHistoryPopup() as any;
+    popup._hass = {
+      devices: {},
+      connection: {
+        subscribeEvents: vi.fn(async () => vi.fn()),
+      },
+    };
+    popup._show = true;
+    popup._activeTab = 1;
+    popup._timelapseFiles = [{
+      ...file,
+      filename: "timelapse.mp4",
+      type: "timelapse",
+      path_exists: false,
+      thumbnail_path: "SOURCE/timelapse.jpg",
+    }];
+    popup._thumbnailUrls.set("SOURCE/timelapse.jpg", "blob:timelapse-thumbnail");
+    document.body.appendChild(popup);
+
+    await popup.updateComplete;
+
+    const thumbnail = popup.renderRoot.querySelector(
+      'img[alt="timelapse.mp4"]'
+    );
+    expect(thumbnail).not.toBeNull();
+    expect(thumbnail?.getAttribute("src")).toBe("blob:timelapse-thumbnail");
+    popup.remove();
+  });
+
+  it("uses reprint readiness separately from local cache state", () => {
+    const popup = new PrintHistoryPopup() as any;
+    popup.device_serial = "TARGET";
+
+    expect(popup._isPrintFileReady({
+      ...file,
+      reprint_ready: true,
+      slice_info_path: "SOURCE/prints/model.slice_info.config",
+    })).toBe(true);
+    expect(popup._isPrintFileReady({
+      ...file,
+      reprint_ready: false,
+      slice_info_path: "SOURCE/prints/model.slice_info.config",
+    })).toBe(false);
+    expect(popup._isPrintFileReady({
+      ...file,
+      reprint_ready: true,
+      slice_info_path: null,
+    })).toBe(false);
+    expect(popup._isPrintFileReady({
+      ...file,
+      path_exists: false,
+      reprint_ready: true,
+      slice_info_path: "SOURCE/prints/model.slice_info.config",
+    })).toBe(false);
+  });
+
+  it("allows a printer to reprint its own model regardless of cache state", () => {
+    const popup = new PrintHistoryPopup() as any;
+    popup.device_serial = "SOURCE";
+
+    expect(popup._isPrintFileReady({
+      ...file,
+      reprint_ready: true,
+      slice_info_path: "SOURCE/prints/model.slice_info.config",
+      path_exists: false,
+    })).toBe(true);
+  });
+
 });
 
 describe("reprint upload behavior", () => {
