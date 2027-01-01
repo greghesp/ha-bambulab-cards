@@ -784,13 +784,15 @@ export class PrintHistoryPopup extends LitElement {
         </div>
         <div class="print-history-cache-size">
           <span>${this.#countModels(filteredFiles)} models / ${this.#formatMegabytes(this.#sumFileSizes(filteredFiles))}</span>
-          <button
-            class="print-history-clear-btn"
-            type="button"
-            @click=${() => this.#requestCacheClear("prints")}
-            ?disabled=${this._clearingCache}>
-            Clear Cache
-          </button>
+          ${this._files.some(file => file.path_exists) ? html`
+            <button
+              class="print-history-clear-btn"
+              type="button"
+              @click=${() => this.#requestCacheClear("prints")}
+              ?disabled=${this._clearingCache}>
+              Clear Cache
+            </button>
+          ` : nothing}
         </div>
       </div>
       ${this._error ? html`
@@ -891,13 +893,15 @@ export class PrintHistoryPopup extends LitElement {
         </div>
         <div class="print-history-cache-size">
           <span>${this.#countTimelapses(this._timelapseFiles)} timelapses / ${this.#formatMegabytes(this.#sumFileSizes(this._timelapseFiles))}</span>
-          <button
-            class="print-history-clear-btn"
-            type="button"
-            @click=${() => this.#requestCacheClear("timelapse")}
-            ?disabled=${this._clearingCache}>
-            Clear Cache
-          </button>
+          ${this._timelapseFiles.some(file => file.path_exists) ? html`
+            <button
+              class="print-history-clear-btn"
+              type="button"
+              @click=${() => this.#requestCacheClear("timelapse")}
+              ?disabled=${this._clearingCache}>
+              Clear Cache
+            </button>
+          ` : nothing}
         </div>
       </div>
       ${this._timelapseError ? html`<div class="print-history-error">${this._timelapseError}</div>` : nothing}

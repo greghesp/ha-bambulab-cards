@@ -283,6 +283,32 @@ describe("history cache downloads", () => {
         `.print-history-delete-btn[aria-label="${ariaLabel}"]`
       );
       expect(deleteButtons).toHaveLength(1);
+      expect(popup.renderRoot.querySelector(".print-history-clear-btn")).not.toBeNull();
+      popup.remove();
+    }
+  );
+
+  it.each([
+    ["print", 0, "_files"],
+    ["timelapse", 1, "_timelapseFiles"],
+  ] as const)(
+    "hides the %s clear cache button when no files are deletable",
+    async (_type, activeTab, collection) => {
+      const popup = new PrintHistoryPopup() as any;
+      popup._hass = {
+        devices: {},
+        connection: {
+          subscribeEvents: vi.fn(async () => vi.fn()),
+        },
+      };
+      popup._show = true;
+      popup._activeTab = activeTab;
+      popup[collection] = [{ ...file, path_exists: false }];
+      document.body.appendChild(popup);
+
+      await popup.updateComplete;
+
+      expect(popup.renderRoot.querySelector(".print-history-clear-btn")).toBeNull();
       popup.remove();
     }
   );
