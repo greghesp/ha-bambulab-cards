@@ -52,9 +52,11 @@ const ENTITIES: string[] = [
   "stop",
   "target_bed_temp",
   "target_bed_temperature",
+  "timelapse_download_percentage",
   "target_nozzle_temp",
   "target_nozzle_temperature",
   "total_layers",
+  "video_download_percentage",
 ];
 
 export default class EntityProvider extends LitElement {

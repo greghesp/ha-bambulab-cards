@@ -17,7 +17,9 @@ interface FileCacheFile {
   printer_name: string;
   printer_serial: string;
   path: string;
+  remote_path: string;
   printer_model: string;
+  slice_info_path?: string | null;
 }
 
 interface PrintSettings {
@@ -37,6 +39,8 @@ export class PrintSettingsPopup extends LitElement {
   @property() public device_id: string = "";
   @property() public device_serial: string = "";
   @property() public selected_file: FileCacheFile | null = null;
+  @property({ type: Boolean }) public file_on_target: boolean = false;
+  @property() public target_filepath: string = "";
   @property() public thumbnail: string = "";
   @property() public hass;
   
@@ -261,6 +265,10 @@ export class PrintSettingsPopup extends LitElement {
   }
 
   private _isAmsMappingValid() {
+    if (!this._sliceInfo && this.file_on_target && !this._sliceInfoLoading) {
+      return true;
+    }
+
     const ams_mapping = this._getAmsMappingArray();
     if (!this._sliceInfo || !ams_mapping.length) {
       return false;
@@ -291,9 +299,11 @@ export class PrintSettingsPopup extends LitElement {
     this._sliceInfo = null;
     this._sliceInfoError = null;
     this._sliceInfoLoading = true;
-    // Use the original file path and replace .3mf extension with .slice_info.config
-    const configPath = this.selected_file!.path.slice(0, -4) + '.slice_info.config';
-    const url = `/api/bambu_lab/file_cache/${configPath}`;
+    if (!this.selected_file.slice_info_path) {
+      this._sliceInfoLoading = false;
+      return;
+    }
+    const url = `/api/bambu_lab/file_cache/${this.selected_file.slice_info_path}`;
     try {
       const response = await this.hass.fetchWithAuth(url);
       if (!response.ok) {
@@ -337,48 +347,54 @@ export class PrintSettingsPopup extends LitElement {
     this.requestUpdate();
 
     try {
-      // Use the full path (including serial) for ensure_cache_file
       const cache_path = this.selected_file.path;
-      // Use the relative path under /prints/ for the print command
-      let filepath = this.selected_file.path;
-      const printsIdx = filepath.indexOf('/prints/');
-      if (printsIdx !== -1) {
-        filepath = filepath.substring(printsIdx + '/prints/'.length);
+      const cache_filename = cache_path.substring(cache_path.lastIndexOf('/') + 1);
+      const size_match = cache_filename.match(/^(\d+)-/);
+      const expected_size = size_match ? Number(size_match[1]) : this.selected_file.size;
+      const remote_path = `/cache/${size_match
+        ? cache_filename.substring(size_match[0].length)
+        : cache_filename}`;
+      let filepath = this.file_on_target
+        ? this.target_filepath || this.selected_file.path
+        : remote_path;
+      if (this.file_on_target) {
+        const printsIdx = filepath.indexOf('/prints/');
+        if (printsIdx !== -1) {
+          filepath = filepath.substring(printsIdx + '/prints/'.length);
+        } else if (filepath.startsWith("prints/")) {
+          filepath = filepath.substring("prints/".length);
+        }
       }
-      // Log and call ensure_cache_file
-      this._uploadingFile = true;
-      this._uploadProgress = 0;
-      this.requestUpdate();
-      console.log('Ensuring cache file:', {
-        serial: this.device_serial,
-        cache_path,
-        expected_size: this.selected_file.size
-      });
-      const ensureResp = await this.hass.fetchWithAuth('/api/bambu_lab/ensure_cache_file', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          serial: this.device_serial,
-          cache_path,
-          expected_size: this.selected_file.size
-        })
-      });
-      this._uploadingFile = false;
-      this._uploadProgress = 0;
-      this.requestUpdate();
 
-      const ensureRespJson = await ensureResp.json();
-      console.log('ensure_cache_file response:', ensureResp.status, ensureRespJson);
-      if (!ensureResp.ok) {
-        const detail = ensureRespJson?.detail ?? JSON.stringify(ensureRespJson);
-        this._error = `Failed to upload file: ${detail}`;
+      if (!this.file_on_target) {
+        this._uploadingFile = true;
+        this._uploadProgress = 0;
         this.requestUpdate();
-        return;
-      } else if (ensureRespJson.status === 'use_legacy_path') {
-        filepath = ensureRespJson.detail;
-        console.log("Using legacy filepath for print command:", filepath);
+        const ensureResp = await this.hass.fetchWithAuth('/api/bambu_lab/ensure_cache_file', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            serial: this.device_serial,
+            cache_path,
+            remote_path,
+            expected_size
+          })
+        });
+        this._uploadingFile = false;
+        this._uploadProgress = 0;
+        this.requestUpdate();
+
+        const ensureRespJson = await ensureResp.json();
+        if (!ensureResp.ok) {
+          const detail = ensureRespJson?.detail ?? JSON.stringify(ensureRespJson);
+          this._error = `Failed to upload file: ${detail}`;
+          this.requestUpdate();
+          return;
+        } else if (ensureRespJson.status === 'use_legacy_path') {
+          filepath = ensureRespJson.detail;
+        }
       }
 
       // Update the AMS mapping. Take the list and remove all the -1 entries.
@@ -390,7 +406,7 @@ export class PrintSettingsPopup extends LitElement {
         'print_project_file', 
         {
           device_id: this.device_id,
-          filepath, // relative path for print command
+          filepath,
           ...this._printSettings
         }
       );
