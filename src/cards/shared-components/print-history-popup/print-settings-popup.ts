@@ -351,17 +351,19 @@ export class PrintSettingsPopup extends LitElement {
       const cache_filename = cache_path.substring(cache_path.lastIndexOf('/') + 1);
       const size_match = cache_filename.match(/^(\d+)-/);
       const expected_size = size_match ? Number(size_match[1]) : this.selected_file.size;
-      let remote_path = `/cache/${size_match
+      const remote_path = `/cache/${size_match
         ? cache_filename.substring(size_match[0].length)
         : cache_filename}`;
       let filepath = this.file_on_target
         ? this.target_filepath || this.selected_file.path
-        : this.selected_file.path;
-      const printsIdx = filepath.indexOf('/prints/');
-      if (printsIdx !== -1) {
-        filepath = filepath.substring(printsIdx + '/prints/'.length);
-      } else if (filepath.startsWith("prints/")) {
-        filepath = filepath.substring("prints/".length);
+        : remote_path;
+      if (this.file_on_target) {
+        const printsIdx = filepath.indexOf('/prints/');
+        if (printsIdx !== -1) {
+          filepath = filepath.substring(printsIdx + '/prints/'.length);
+        } else if (filepath.startsWith("prints/")) {
+          filepath = filepath.substring("prints/".length);
+        }
       }
 
       if (!this.file_on_target) {
@@ -404,7 +406,7 @@ export class PrintSettingsPopup extends LitElement {
         'print_project_file', 
         {
           device_id: this.device_id,
-          filepath: remote_path, // relative path for print command
+          filepath,
           ...this._printSettings
         }
       );
