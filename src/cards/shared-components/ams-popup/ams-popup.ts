@@ -17,6 +17,7 @@ import {
   unloadFilament,
 } from "../../../utils/helpers";
 import styles from "./ams-popup.styles";
+import { TRANSLUCENT_COLOR } from "../../ams-graphic-card/geo";
 
 // Upper bound on how long to wait for the printer to report the tray as (in)active.
 // Loading can involve heating, cutting and purging, so this is deliberately generous.
@@ -53,7 +54,13 @@ export class AMSPopup extends LitElement {
   private selectedFilament: FilamentInfo;
 
   @state()
-  private color: string = "";
+  private pickedColor?: string;
+
+  get #trayColor(): string {
+    const color = (this.hass.states[this.entity_id]?.attributes?.color ?? "").toUpperCase();
+    return color.length === 7 ? `${color}FF` : color;
+  }
+
   @state()
   private tray_info_idx: string = "";
 
@@ -79,7 +86,6 @@ export class AMSPopup extends LitElement {
   firstUpdated() {
     if (this.entity_id) {
       this.is_bambu_lab = this.hass.entities[this.entity_id].platform == "bambu_lab";
-      this.color = (this.hass.states[this.entity_id]?.attributes?.color ?? "").substring(0, 7);
     }
   }
 
@@ -141,7 +147,7 @@ export class AMSPopup extends LitElement {
   }
 
   #isSetEnabled() {
-    const colorMatches = this.color.toUpperCase() == (this.hass.states[this.entity_id]?.attributes?.color ?? "").substring(0, 7).toUpperCase();
+    const colorMatches = !this.pickedColor || this.pickedColor === this.#trayColor;
     const minTempMatches = this.selectedFilament.nozzle_temperature_range_low == this.hass.states[this.entity_id].attributes.nozzle_temp_min;
     const maxTempMatches = this.selectedFilament.nozzle_temperature_range_high == this.hass.states[this.entity_id].attributes.nozzle_temp_max;
     const typeMatches = this.selectedFilament.filament_type == this.hass.states[this.entity_id].attributes.type;
@@ -175,13 +181,12 @@ export class AMSPopup extends LitElement {
   }
 
   async #handleSet() {
-    const rgbaColor = `${this.color}FF`.toUpperCase();
     await setFilament(
       this.hass,
       this.entity_id,
       this.tray_info_idx,
       this.selectedFilament.filament_type,
-      rgbaColor,
+      this.pickedColor ?? this.#trayColor,
       this.selectedFilament.nozzle_temperature_range_low,
       this.selectedFilament.nozzle_temperature_range_high
     );
@@ -189,6 +194,7 @@ export class AMSPopup extends LitElement {
   }
 
   async #handleReset() {
+    this.pickedColor = undefined;
     this.tray_info_idx =
       this.hass.states[this.entity_id].attributes.tray_info_idx ||
       this.hass.states[this.entity_id].attributes.filament_id;
@@ -214,7 +220,7 @@ export class AMSPopup extends LitElement {
 
   #handleColorChange(event: InputEvent) {
     const input = event.target as HTMLInputElement;
-    this.color = input.value;
+    this.pickedColor = `${input.value}FF`.toUpperCase();
   }
 
   @property({ type: String })
@@ -345,7 +351,12 @@ export class AMSPopup extends LitElement {
   }
 
   #populateFilamentInfo() {
-    if (this.#areControlsShown()) {
+    const editable = this.#areControlsShown();
+    const attributes = this.hass.states[this.entity_id].attributes;
+    const color = editable ? this.pickedColor ?? this.#trayColor : attributes.color;
+    const clear = color === "#00000000" && !attributes.empty && !attributes.unknown;
+    const swatch = clear ? TRANSLUCENT_COLOR : color;
+    if (editable) {
       return html`
         <div class="filament-title section-title">Filament Information</div>
         <div class="filament-type item-title">Filament Type</div>
@@ -358,10 +369,11 @@ export class AMSPopup extends LitElement {
         </select>
         <div class="div4 item-title">Color</div>
         <div class="div4 item-value">
+          ${clear ? "Clear" : nothing}
           <input
             type="color"
             style="padding: 0px 0px; border-radius: 5px;"
-            .value="${(this.hass.states[this.entity_id]?.attributes?.color ?? "").substring(0, 7)}"
+            .value="${swatch.substring(0, 7)}"
             @input="${this.#handleColorChange}"
           />
         </div>
@@ -380,11 +392,8 @@ export class AMSPopup extends LitElement {
         <div class="div4 item-title">Color</div>
         <div class="div4 item-value">
           <span
-            style="background-color: ${this.hass.states[this.entity_id].attributes
-              .color}; color: ${getContrastingTextColor(
-              this.hass.states[this.entity_id].attributes.color
-            )}; padding: 5px 10px; border-radius: 5px;"
-            >${this.hass.states[this.entity_id].attributes.color}</span
+            style="background-color: ${swatch}; color: ${getContrastingTextColor(swatch)}; padding: 5px 10px; border-radius: 5px;"
+            >${clear ? "Clear" : color}</span
           >
         </div>
       `;
