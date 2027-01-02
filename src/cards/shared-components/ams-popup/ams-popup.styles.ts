@@ -93,6 +93,39 @@ export default css`
     grid-row-start: 7;
   }
 
+  .load-prompt {
+    grid-column: 1 / -1;
+    margin: 16px 0;
+    color: var(--primary-text-color);
+    text-align: center;
+  }
+
+  .load-prompt [role="alert"] {
+    color: var(--error-color, #b00020);
+  }
+
+  .prompt-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .prompt-actions button {
+    flex: 1;
+    min-height: 44px;
+    border: 1px solid var(--primary-color, #0277bd);
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .prompt-actions button:disabled {
+    opacity: 0.5;
+    cursor: wait;
+  }
+
   .action-buttons {
     grid-column: span 2 / span 2;
     display: flex;
