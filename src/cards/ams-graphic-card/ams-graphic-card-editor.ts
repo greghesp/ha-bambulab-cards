@@ -22,6 +22,7 @@ export class AmsGraphicCardEditor extends LitElement {
 
   // The graphic card's AMS HT picture shows the readings itself
   protected _readingsOnArt = true;
+  protected _supportsRemainingSensors = true;
 
   public setConfig(config: any): void {
     this._config = config;
@@ -36,7 +37,7 @@ export class AmsGraphicCardEditor extends LitElement {
     (
       showLabels: boolean,
       slotCount: number,
-      hideReadings: boolean,
+      isHt: boolean,
       dualNozzle: boolean,
     ): any[] => [
       {
@@ -58,7 +59,7 @@ export class AmsGraphicCardEditor extends LitElement {
             },
           ]
         : []),
-      ...(slotCount || hideReadings
+      ...(slotCount || (isHt && this._readingsOnArt)
         ? []
         : [
             {
@@ -126,6 +127,14 @@ export class AmsGraphicCardEditor extends LitElement {
             label: "Custom humidity sensor",
             selector: { entity: { domain: "sensor" } },
           },
+          ...Array.from(
+            { length: this._supportsRemainingSensors ? slotCount || (isHt ? 1 : 4) : 0 },
+            (_, i) => ({
+              name: `custom_remaining_${i + 1}`,
+              label: `Custom remaining sensor (tray ${i + 1})`,
+              selector: { entity: { domain: "sensor" } },
+            })
+          ),
           ...(slotCount
             ? [
                 ...([] as any[]).concat(
@@ -158,7 +167,7 @@ export class AmsGraphicCardEditor extends LitElement {
     const schema = this._schema(
       this._config?.show_labels !== false,
       slotCount,
-      this._readingsOnArt && variantKey === "ht",
+      variantKey === "ht",
       !!findConnectedNozzleEntity(this.hass, this._config?.ams)
     );
 

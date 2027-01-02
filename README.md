@@ -186,7 +186,17 @@ label_mode: type          # type (e.g. PLA) or name (spool name)
 show_empty_label: false
 custom_temperature: sensor.my_ams_temperature
 custom_humidity: sensor.my_ams_humidity
+custom_remaining_2: sensor.tray_2_remaining  # optional, e.g. a Spoolman weight sensor
 ```
+
+Under **Custom entities**, choose a remaining filament sensor for each tray you want to
+override. Use `custom_remaining_1` for the AMS HT, `_1` through `_4` for the AMS and AMS 2 Pro,
+`_1` through `_7` for the AMS 3P, or `_1` through `_9` for the AMS 3H.
+
+The fill and percentage use the sensor's value in `%`, `g` or `kg`. Weights are relative to
+the tray's `tray_weight` in grams, with a 1 kg default. For other spool sizes without a
+reported capacity, use a percentage sensor. Empty trays stay empty. If the sensor is
+missing, unavailable or invalid, the card uses the printer's reading.
 
 ### AMS Gauge card
 

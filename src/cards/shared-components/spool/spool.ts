@@ -2,6 +2,7 @@ import { property } from "lit/decorators.js";
 import { customElement } from "../../../utils/custom-element";
 import { html, LitElement, nothing } from "lit";
 import styles from "./spool.styles";
+import { readRemaining, remainingPercent } from "./remaining";
 import { AMS_LITE_MODEL } from "../../../const";
 import { hassContext } from "../../../utils/context";
 import { consume } from "@lit/context";
@@ -188,25 +189,14 @@ export class Spool extends LitElement {
   }
 
   customRemaining(): { value: number; unit?: string } | undefined {
-    const custom = this.remaining_entity ? this.hass.states[this.remaining_entity] : undefined;
-    const value = Number(custom?.state);
-    if (!custom || custom.state === "" || !Number.isFinite(value)) return undefined;
-    return { value, unit: custom.attributes?.unit_of_measurement };
+    return readRemaining(this.remaining_entity ? this.hass.states[this.remaining_entity] : undefined);
   }
 
-  // The custom sensor as a percentage of the spool, for the fill height. A weight is
-  // measured against the tray's tray_weight, which only RFID spools report, so other
-  // spools are taken to be 1 kg. Any other unit leaves the height to remain.
   customRemainingPercent(): number | undefined {
-    const custom = this.customRemaining();
-    if (!custom) return undefined;
-    if (custom.unit === "%") return custom.value;
-    const grams = custom.unit === "g" ? custom.value
-                : custom.unit === "kg" ? custom.value * 1000
-                : undefined;
-    if (grams === undefined) return undefined;
-    const capacity = Number(this.hass.states[this.entity_id]?.attributes?.tray_weight) || 1000;
-    return (grams / capacity) * 100;
+    return remainingPercent(
+      this.customRemaining(),
+      this.hass.states[this.entity_id]?.attributes?.tray_weight
+    );
   }
 
   updateLayers() {

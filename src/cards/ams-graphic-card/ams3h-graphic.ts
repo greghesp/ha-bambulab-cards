@@ -9,6 +9,7 @@ import { keyed } from "lit/directives/keyed.js";
 import { customElement } from "../../utils/custom-element";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { esc, trayIsEmpty } from "./geo";
+import { graphicRemaining } from "./trays";
 import * as helpers from "../../utils/helpers";
 import { findAmsZones, findDryBoxZone } from "../ams-card/zones";
 import { renderSpoolGauge, SPOOL_GAUGE_SPIN_CSS } from "../shared-components/spool/spool-gauge";
@@ -113,7 +114,7 @@ function ams3h3pSlotX(number, count) {
 function visibleFilamentColor(color) {
   return /^#00000000$/i.test(color) ? "#dfe8ec" : ams3hValidColor(color) ? color : "#888888";
 }
-function ams3hSlotData(state, entity, number, hass) {
+function ams3hSlotData(state, entity, number, hass, config) {
   const a = state?.attributes || {};
   const offline = !ams3hAvailable(state);
   const empty = !offline && trayIsEmpty(state);
@@ -127,7 +128,8 @@ function ams3hSlotData(state, entity, number, hass) {
       : unknown
         ? a2pText(hass, "unknownMaterial")
         : a.type;
-  const remain = a.remain == null ? -1 : Number(a.remain);
+  const custom = offline || empty ? undefined : graphicRemaining(hass, config, number, a.tray_weight);
+  const remain = custom ?? (a.remain == null ? -1 : Number(a.remain));
   const pct = Number.isFinite(remain) && remain >= 0 ? `${Math.min(100, remain)}%` : "";
   const amount =
     !Number.isFinite(remain) || remain < 0 ? 95 : 20 + Math.max(0, Math.min(100, remain)) * 0.75;
@@ -225,7 +227,7 @@ export class Ams3hGraphic extends LitElement {
     this._resolveAms3h(r, this._hass.devices?.[this._config.ams]);
     const states = this._hass.states;
     const slots = r.trays.map((id, i) => ({
-      ...ams3hSlotData(states[id], id, i + 1, this._hass),
+      ...ams3hSlotData(states[id], id, i + 1, this._hass, this.gauge ? undefined : this._config),
       count: r.count,
     }));
     const printing = states[r.printStatusEntity];

@@ -216,7 +216,7 @@ export class AmsGraphicCard extends LitElement {
   }
 
   protected _slot(entityId: string): Slot {
-    return readSlot(this._hass, entityId);
+    return readSlot(this._hass, entityId, this._config);
   }
 
   /* ---------- rendering ---------- */
