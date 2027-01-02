@@ -406,7 +406,7 @@ export class PrintSettingsPopup extends LitElement {
         'print_project_file', 
         {
           device_id: this.device_id,
-          filepath,
+          filepath: remote_path,
           ...this._printSettings
         }
       );
