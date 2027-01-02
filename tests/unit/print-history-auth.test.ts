@@ -376,6 +376,8 @@ describe("reprint upload behavior", () => {
     popup.selected_file = selectedFile;
     popup.file_on_target = true;
     popup.target_filepath = "prints/existing/model.gcode.3mf";
+    const closeListener = vi.fn();
+    popup.addEventListener("close", closeListener);
 
     await popup._startPrint();
 
@@ -388,6 +390,8 @@ describe("reprint upload behavior", () => {
         filepath: "existing/model.gcode.3mf",
       })
     );
+    expect(popup.style.display).toBe("none");
+    expect(closeListener).toHaveBeenCalledOnce();
   });
 
   it("ensures a downloaded source file is uploaded for a different printer", async () => {

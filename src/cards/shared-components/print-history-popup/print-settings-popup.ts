@@ -412,6 +412,10 @@ export class PrintSettingsPopup extends LitElement {
       );
 
       this._hidePrintDialog();
+      this.dispatchEvent(new CustomEvent("close", {
+        bubbles: true,
+        composed: true,
+      }));
 
       // Show success message or notification
     } catch (error) {
