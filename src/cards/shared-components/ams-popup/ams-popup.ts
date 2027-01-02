@@ -6,10 +6,12 @@ import { customElement } from "../../../utils/custom-element";
 import { hassContext } from "../../../utils/context";
 import {
   EMPTY_TRAY,
+  getBambuDeviceEntities,
   getContrastingTextColor,
   getEmptyTrayLabel,
   getFilamentData,
   getTrayText,
+  isEntityUnavailable,
   isTrayMqttEncryptionEnabled,
   setFilament,
   refreshRFID,
@@ -17,6 +19,7 @@ import {
   unloadFilament,
 } from "../../../utils/helpers";
 import styles from "./ams-popup.styles";
+import { TRANSLUCENT_COLOR } from "../../ams-graphic-card/geo";
 
 // Upper bound on how long to wait for the printer to report the tray as (in)active.
 // Loading can involve heating, cutting and purging, so this is deliberately generous.
@@ -53,7 +56,13 @@ export class AMSPopup extends LitElement {
   private selectedFilament: FilamentInfo;
 
   @state()
-  private color: string = "";
+  private pickedColor?: string;
+
+  get #trayColor(): string {
+    const color = (this.hass.states[this.entity_id]?.attributes?.color ?? "").toUpperCase();
+    return color.length === 7 ? `${color}FF` : color;
+  }
+
   @state()
   private tray_info_idx: string = "";
 
@@ -79,7 +88,6 @@ export class AMSPopup extends LitElement {
   firstUpdated() {
     if (this.entity_id) {
       this.is_bambu_lab = this.hass.entities[this.entity_id].platform == "bambu_lab";
-      this.color = (this.hass.states[this.entity_id]?.attributes?.color ?? "").substring(0, 7);
     }
   }
 
@@ -141,7 +149,7 @@ export class AMSPopup extends LitElement {
   }
 
   #isSetEnabled() {
-    const colorMatches = this.color.toUpperCase() == (this.hass.states[this.entity_id]?.attributes?.color ?? "").substring(0, 7).toUpperCase();
+    const colorMatches = !this.pickedColor || this.pickedColor === this.#trayColor;
     const minTempMatches = this.selectedFilament.nozzle_temperature_range_low == this.hass.states[this.entity_id].attributes.nozzle_temp_min;
     const maxTempMatches = this.selectedFilament.nozzle_temperature_range_high == this.hass.states[this.entity_id].attributes.nozzle_temp_max;
     const typeMatches = this.selectedFilament.filament_type == this.hass.states[this.entity_id].attributes.type;
@@ -175,13 +183,12 @@ export class AMSPopup extends LitElement {
   }
 
   async #handleSet() {
-    const rgbaColor = `${this.color}FF`.toUpperCase();
     await setFilament(
       this.hass,
       this.entity_id,
       this.tray_info_idx,
       this.selectedFilament.filament_type,
-      rgbaColor,
+      this.pickedColor ?? this.#trayColor,
       this.selectedFilament.nozzle_temperature_range_low,
       this.selectedFilament.nozzle_temperature_range_high
     );
@@ -189,6 +196,7 @@ export class AMSPopup extends LitElement {
   }
 
   async #handleReset() {
+    this.pickedColor = undefined;
     this.tray_info_idx =
       this.hass.states[this.entity_id].attributes.tray_info_idx ||
       this.hass.states[this.entity_id].attributes.filament_id;
@@ -214,7 +222,7 @@ export class AMSPopup extends LitElement {
 
   #handleColorChange(event: InputEvent) {
     const input = event.target as HTMLInputElement;
-    this.color = input.value;
+    this.pickedColor = `${input.value}FF`.toUpperCase();
   }
 
   @property({ type: String })
@@ -284,6 +292,10 @@ export class AMSPopup extends LitElement {
   }
 
   willUpdate() {
+    if (this.answering && !this.#loadPrompt()) this.#clearAnswer();
+    if (this.answerFailed && (!this._dialogOpen || !this.#loadPrompt())) {
+      this.answerFailed = false;
+    }
     if (this._pendingActiveTarget !== null && this.#isTrayActive() === this._pendingActiveTarget) {
       this.#finishLoadAction("success");
     }
@@ -291,6 +303,7 @@ export class AMSPopup extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    this.#clearAnswer();
     this.#clearLoadTimers();
     this._pendingActiveTarget = null;
     this._loadState = "idle";
@@ -345,7 +358,12 @@ export class AMSPopup extends LitElement {
   }
 
   #populateFilamentInfo() {
-    if (this.#areControlsShown()) {
+    const editable = this.#areControlsShown();
+    const attributes = this.hass.states[this.entity_id].attributes;
+    const color = editable ? this.pickedColor ?? this.#trayColor : attributes.color;
+    const clear = color === "#00000000" && !attributes.empty && !attributes.unknown;
+    const swatch = clear ? TRANSLUCENT_COLOR : color;
+    if (editable) {
       return html`
         <div class="filament-title section-title">Filament Information</div>
         <div class="filament-type item-title">Filament Type</div>
@@ -358,10 +376,11 @@ export class AMSPopup extends LitElement {
         </select>
         <div class="div4 item-title">Color</div>
         <div class="div4 item-value">
+          ${clear ? "Clear" : nothing}
           <input
             type="color"
             style="padding: 0px 0px; border-radius: 5px;"
-            .value="${(this.hass.states[this.entity_id]?.attributes?.color ?? "").substring(0, 7)}"
+            .value="${swatch.substring(0, 7)}"
             @input="${this.#handleColorChange}"
           />
         </div>
@@ -380,14 +399,63 @@ export class AMSPopup extends LitElement {
         <div class="div4 item-title">Color</div>
         <div class="div4 item-value">
           <span
-            style="background-color: ${this.hass.states[this.entity_id].attributes
-              .color}; color: ${getContrastingTextColor(
-              this.hass.states[this.entity_id].attributes.color
-            )}; padding: 5px 10px; border-radius: 5px;"
-            >${this.hass.states[this.entity_id].attributes.color}</span
+            style="background-color: ${swatch}; color: ${getContrastingTextColor(swatch)}; padding: 5px 10px; border-radius: 5px;"
+            >${clear ? "Clear" : color}</span
           >
         </div>
       `;
+    }
+  }
+
+  @state() private answering?: symbol;
+  private answerTimeout?: ReturnType<typeof setTimeout>;
+  @state() private answerFailed = false;
+
+  #clearAnswer() {
+    clearTimeout(this.answerTimeout);
+    this.answering = undefined;
+  }
+
+  #loadPrompt() {
+    const spool = this.hass.entities[this.entity_id];
+    if (spool?.translation_key !== "external_spool" || spool.platform !== "bambu_lab") return;
+    const printer = this.hass.devices?.[spool.device_id]?.via_device_id;
+    if (!printer || isEntityUnavailable(this.hass, spool)) return;
+
+    // The integration makes these printer buttons available only during the nozzle prompt.
+    // Before the first press an available Home Assistant button has state "unknown".
+    const buttons = getBambuDeviceEntities(this.hass, printer, [
+      "button.|retry_load_filament",
+      "button.|done_load_filament",
+    ]);
+    const available = (key: string) => {
+      const button = buttons[key];
+      return button?.platform === "bambu_lab" && !isEntityUnavailable(this.hass, button)
+        ? button.entity_id
+        : undefined;
+    };
+    const retry = available("retry_load_filament");
+    const done = available("done_load_filament");
+    return retry || done ? { retry, done } : undefined;
+  }
+
+  async #answerPrompt(action: "retry" | "done", entityId: string) {
+    if (this.answering || !this._dialogOpen || !this.#areControlsShown()) return;
+    if (this.#loadPrompt()?.[action] !== entityId) return;
+    const request = Symbol();
+    this.answering = request;
+    this.answerFailed = false;
+    try {
+      await this.hass.callService("button", "press", { entity_id: entityId });
+      // Service acknowledgement can precede the printer clearing the prompt.
+      // Allow a manual retry if no updated state arrives. Never resend automatically.
+      if (this.answering === request) {
+        this.answerTimeout = setTimeout(() => this.#clearAnswer(), 10_000);
+      }
+    } catch {
+      if (this.answering !== request) return;
+      this.answerFailed = true;
+      this.#clearAnswer();
     }
   }
 
@@ -399,6 +467,29 @@ export class AMSPopup extends LitElement {
           <mwc-button id="close" class="action-button" @click=${this.#closePopup}>
             Close
           </mwc-button>
+        </div>
+      `;
+    }
+
+    const prompt = this.#loadPrompt();
+    if (prompt) {
+      const { retry, done } = prompt;
+      return html`
+        <div class="load-prompt">
+          <div role="status">Is filament coming out of the nozzle?</div>
+          ${this.answerFailed
+            ? html`<div role="alert">Could not send the answer. Try again.</div>`
+            : nothing}
+          <div class="prompt-actions">
+            ${retry
+              ? html`<button id="retry-load" ?disabled=${!!this.answering}
+                  @click=${() => this.#answerPrompt("retry", retry)}>Retry loading</button>`
+              : nothing}
+            ${done
+              ? html`<button id="done-load" ?disabled=${!!this.answering}
+                  @click=${() => this.#answerPrompt("done", done)}>Filament loaded</button>`
+              : nothing}
+          </div>
         </div>
       `;
     }
