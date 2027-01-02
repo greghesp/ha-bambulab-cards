@@ -387,7 +387,7 @@ describe("reprint upload behavior", () => {
       "print_project_file",
       expect.objectContaining({
         device_id: "target-device",
-        filepath: "existing/model.gcode.3mf",
+        filepath: "/cache/model.gcode.3mf",
       })
     );
     expect(popup.style.display).toBe("none");
