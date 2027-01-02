@@ -6,10 +6,12 @@ import { customElement } from "../../../utils/custom-element";
 import { hassContext } from "../../../utils/context";
 import {
   EMPTY_TRAY,
+  getBambuDeviceEntities,
   getContrastingTextColor,
   getEmptyTrayLabel,
   getFilamentData,
   getTrayText,
+  isEntityUnavailable,
   isTrayMqttEncryptionEnabled,
   setFilament,
   refreshRFID,
@@ -284,6 +286,10 @@ export class AMSPopup extends LitElement {
   }
 
   willUpdate() {
+    if (this.answering && !this.#loadPrompt()) this.#clearAnswer();
+    if (this.answerFailed && (!this._dialogOpen || !this.#loadPrompt())) {
+      this.answerFailed = false;
+    }
     if (this._pendingActiveTarget !== null && this.#isTrayActive() === this._pendingActiveTarget) {
       this.#finishLoadAction("success");
     }
@@ -291,6 +297,7 @@ export class AMSPopup extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    this.#clearAnswer();
     this.#clearLoadTimers();
     this._pendingActiveTarget = null;
     this._loadState = "idle";
@@ -391,6 +398,58 @@ export class AMSPopup extends LitElement {
     }
   }
 
+  @state() private answering?: symbol;
+  private answerTimeout?: ReturnType<typeof setTimeout>;
+  @state() private answerFailed = false;
+
+  #clearAnswer() {
+    clearTimeout(this.answerTimeout);
+    this.answering = undefined;
+  }
+
+  #loadPrompt() {
+    const spool = this.hass.entities[this.entity_id];
+    if (spool?.translation_key !== "external_spool" || spool.platform !== "bambu_lab") return;
+    const printer = this.hass.devices?.[spool.device_id]?.via_device_id;
+    if (!printer || isEntityUnavailable(this.hass, spool)) return;
+
+    // The integration makes these printer buttons available only during the nozzle prompt.
+    // Before the first press an available Home Assistant button has state "unknown".
+    const buttons = getBambuDeviceEntities(this.hass, printer, [
+      "button.|retry_load_filament",
+      "button.|done_load_filament",
+    ]);
+    const available = (key: string) => {
+      const button = buttons[key];
+      return button?.platform === "bambu_lab" && !isEntityUnavailable(this.hass, button)
+        ? button.entity_id
+        : undefined;
+    };
+    const retry = available("retry_load_filament");
+    const done = available("done_load_filament");
+    return retry || done ? { retry, done } : undefined;
+  }
+
+  async #answerPrompt(action: "retry" | "done", entityId: string) {
+    if (this.answering || !this._dialogOpen || !this.#areControlsShown()) return;
+    if (this.#loadPrompt()?.[action] !== entityId) return;
+    const request = Symbol();
+    this.answering = request;
+    this.answerFailed = false;
+    try {
+      await this.hass.callService("button", "press", { entity_id: entityId });
+      // Service acknowledgement can precede the printer clearing the prompt.
+      // Allow a manual retry if no updated state arrives. Never resend automatically.
+      if (this.answering === request) {
+        this.answerTimeout = setTimeout(() => this.#clearAnswer(), 10_000);
+      }
+    } catch {
+      if (this.answering !== request) return;
+      this.answerFailed = true;
+      this.#clearAnswer();
+    }
+  }
+
   #populateActionButtons() {
     // There's nothing to control so we need to show the close button
     if (!this.#areControlsShown()) {
@@ -399,6 +458,29 @@ export class AMSPopup extends LitElement {
           <mwc-button id="close" class="action-button" @click=${this.#closePopup}>
             Close
           </mwc-button>
+        </div>
+      `;
+    }
+
+    const prompt = this.#loadPrompt();
+    if (prompt) {
+      const { retry, done } = prompt;
+      return html`
+        <div class="load-prompt">
+          <div role="status">Is filament coming out of the nozzle?</div>
+          ${this.answerFailed
+            ? html`<div role="alert">Could not send the answer. Try again.</div>`
+            : nothing}
+          <div class="prompt-actions">
+            ${retry
+              ? html`<button id="retry-load" ?disabled=${!!this.answering}
+                  @click=${() => this.#answerPrompt("retry", retry)}>Retry loading</button>`
+              : nothing}
+            ${done
+              ? html`<button id="done-load" ?disabled=${!!this.answering}
+                  @click=${() => this.#answerPrompt("done", done)}>Filament loaded</button>`
+              : nothing}
+          </div>
         </div>
       `;
     }
